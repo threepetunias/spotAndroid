@@ -34,8 +34,9 @@ private val BUILT_IN_NAMES: Set<String> = BUILT_IN_ASANAS.map { it.name.lowercas
 fun Store.saveAsana(id: Long?, name: String, group: String = "Mine", sides: Boolean = false): Long {
     val n = cleanText(name, "Asana name", 1, Limits.ASANA)
     val g = cleanOneOf(group, "Group", ASANA_GROUPS)
-    if (n.lowercase() in BUILT_IN_NAMES) throw InputError("That asana is already in the built-in list.")
     val dup = q.first("SELECT id FROM asanas WHERE name = ? COLLATE NOCASE", n) { it.long(0) }
+    // One you added before it became built in can still be changed.
+    if (n.lowercase() in BUILT_IN_NAMES && !(dup != null && dup == id)) throw InputError("That asana is already in the built-in list.")
     if (dup != null && dup != id) throw InputError("You already added an asana with that name.")
     val s = if (sides) 1 else 0
     if (id != null) {
@@ -64,8 +65,10 @@ data class LibraryAsana(val name: String, val group: String, val sanskrit: Strin
 // The A to Z list: the built-in asanas (minus hidden ones unless asked) and your own, together.
 fun mergeLibrary(mine: List<Asana>, hidden: List<String>, includeHidden: Boolean = false): List<LibraryAsana> {
     val hid = hidden.map { it.lowercase() }.toSet()
+    val own = mine.map { it.name.lowercase() }.toSet()
     val out = ArrayList<LibraryAsana>()
     for (a in BUILT_IN_ASANAS) {
+        if (a.name.lowercase() in own) continue // yours wins, so it is listed once
         val isHidden = a.name.lowercase() in hid
         if (isHidden && !includeHidden) continue
         out.add(LibraryAsana(a.name, a.group, a.sanskrit, mine = false, sides = false, hidden = isHidden))

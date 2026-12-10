@@ -205,6 +205,43 @@ Dead bug|Core|
 Bird dog|Core|
 Hollow hold|Core|
 Mountain climber|Core|
+Airplane|Balance|Dekasana
+Bird of paradise|Balance|Svarga Dvijasana
+Revolved hand-to-big-toe|Balance|Parivrtta Hasta Padangusthasana
+Standing figure four|Balance|
+Sugarcane|Balance|Ardha Chandra Chapasana
+Tiptoe|Balance|Prapadasana
+Big toe pose|Forward folds|Padangusthasana
+Caterpillar|Forward folds|
+Gorilla|Forward folds|Padahastasana
+Tortoise|Forward folds|Kurmasana
+Dragon|Hip openers|
+Front splits|Hip openers|Hanumanasana
+Mermaid|Hip openers|
+Middle splits|Hip openers|Samakonasana
+Shoelace|Hip openers|
+Compass|Seated|Parivrtta Surya Yantrasana
+Heron|Seated|Krounchasana
+Marichi's pose|Seated|Marichyasana
+King pigeon|Backbends|Kapotasana
+One-legged wheel|Backbends|Eka Pada Urdhva Dhanurasana
+Puppy|Backbends|Uttana Shishosana
+Wild thing|Backbends|Camatkarasana
+Noose|Twists|Pasasana
+Twisted lizard|Twists|
+Twisted low lunge|Twists|
+Twisted puppy|Twists|
+Rabbit|Inversions|Sasangasana
+Scorpion|Inversions|Vrschikasana
+Tripod headstand|Inversions|Sirsasana II
+Baby crow|Arm balances|
+Flying splits|Arm balances|Eka Pada Koundinyasana
+Grasshopper|Arm balances|
+Shoulder-pressing pose|Arm balances|Bhujapidasana
+Knees-chest-chin|Core|Ashtanga Namaskara
+Banana|Stretches|
+Toe squat|Stretches|
+Supported child's pose|Breath and rest|
 """
 
 data class AsanaDef(val name: String, val group: String, val sanskrit: String)

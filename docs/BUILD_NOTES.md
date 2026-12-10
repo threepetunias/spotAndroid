@@ -102,3 +102,4 @@ NOT tested: no Gradle build or Compose compile (the new screens CelebrateScreen,
 - Database version 9 (workouts.name). Backup version 9; versions 1 to 8 restore.
 - iPhone only: fixes an unescaped apostrophe in src/helpTopics.ts that was in the revised update 17 zip.
 - No new libraries or permissions.
+- 37 built-in poses added (239 entries), including Puppy and Twisted puppy. One you added yourself with the same name is listed once.
