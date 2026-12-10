@@ -50,6 +50,7 @@ val TAB_ROUTES: List<Route> = listOf(Route.Home, Route.Prs, Route.Celebrate, Rou
 class Confirm(
     val title: String, val message: String, val okLabel: String,
     val cancelLabel: String? = "Cancel", val destructive: Boolean = false, val onOk: () -> Unit = {},
+    val onCancel: () -> Unit = {},
 )
 
 sealed class Load<out T> {

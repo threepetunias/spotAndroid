@@ -90,3 +90,8 @@ Same checklist as the iPhone app (items 1 to 5 and What's new).
 - New files: AsanaList.kt (about 200 asanas), CelebrateLogic.kt, StoreCelebrate.kt, StorePractice.kt, WhatsNew.kt, CelebrateScreen.kt, PracticePanel.kt, SettingsPracticePage.kt, WhatsNewScreens.kt. Five-tab bar (Route.Celebrate, star icon, deep link spot://celebrate). Settings, Exercises, Asanas, flows and classes; Settings, About, What's new; once-per-update pop-up on Home.
 - Tests: plain-Kotlin logic 297 checks, 0 failed (tests/CoreTest.kt, includes version 8 backup files, goals, pace line, What's new logic). Db.kt and the Store files were type-checked against Android stand-ins.
 NOT tested: no Gradle build or Compose compile (the new screens CelebrateScreen, PracticePanel, SettingsPracticePage, WhatsNewScreens and the wiring changes were only read); no database upgrade from 7 to 8 on a real phone; nothing run on a phone. The first GitHub build is the real compile and may report a few small errors. VERIFY on the phone: Celebrate jar and goals, practice panel, asanas settings, What's new pop-up and history, five-tab bar fits.
+
+## Update 17
+- Pop-ups move up above the keyboard.
+- Tend: key words in Settings > Tend, and a Tell Tend button after a workout and in a finished workout's menu. Link: tend://completed?source=spot&day=..&match=.. (needs Tend's side).
+- No new libraries or permissions. No database change.

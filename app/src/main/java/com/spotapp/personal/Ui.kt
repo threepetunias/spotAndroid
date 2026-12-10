@@ -2,6 +2,10 @@ package com.spotapp.personal
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -31,7 +35,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -378,7 +381,7 @@ fun ConfirmHost() {
             }
         },
         dismissButton = if (cf.cancelLabel != null) ({
-            TextButton(onClick = { app.confirm = null }, modifier = Modifier.heightIn(min = 48.dp)) {
+            TextButton(onClick = { app.confirm = null; cf.onCancel() }, modifier = Modifier.heightIn(min = 48.dp)) {
                 Text(cf.cancelLabel, color = c.ink, fontSize = 16.sp)
             }
         }) else null,
@@ -393,19 +396,26 @@ fun LinkText(text: String, onClick: () -> Unit) {
 }
 
 // Bottom sheet. Closing it only closes the sheet.
+// The keyboard lifts the sheet instead of covering it: the dialog draws edge to edge and pads for the keyboard (as in Tend).
 @Composable
 fun SpotSheet(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val c = colors()
-    ModalBottomSheet(onDismissRequest = onClose, containerColor = c.bg) {
-        Column(Modifier.padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 12.dp).verticalScroll(rememberScrollState())) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    title, Modifier.weight(1f).semantics { heading() }, color = c.ink, fontFamily = Serif, fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                CircleBtn("close", "Close", onClose)
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Column(Modifier.fillMaxSize().background(Color(0x73000000)).statusBarsPadding().imePadding()) {
+            // The dimmed space above the sheet closes it when tapped.
+            Box(Modifier.fillMaxWidth().weight(1f).heightIn(min = 32.dp).pointerInput(onClose) { detectTapGestures { onClose() } })
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(c.bg).navigationBarsPadding()) {
+                Column(Modifier.padding(horizontal = 20.dp).padding(top = 16.dp, bottom = 12.dp).verticalScroll(rememberScrollState())) {
+                    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            title, Modifier.weight(1f).semantics { heading() }, color = c.ink, fontFamily = Serif, fontSize = 24.sp,
+                            fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                        CircleBtn("close", "Close", onClose)
+                    }
+                    content()
+                }
             }
-            content()
         }
     }
 }
