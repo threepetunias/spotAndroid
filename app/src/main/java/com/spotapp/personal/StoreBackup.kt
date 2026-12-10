@@ -37,8 +37,8 @@ fun Store.exportAll(): String {
             "exercise_id", "location_id", "machine",
         ),
         "workouts" to table(
-            "SELECT id, title, day, done, note, location_id, type_id FROM workouts ORDER BY id",
-            "id", "title", "day", "done", "note", "location_id", "type_id",
+            "SELECT id, title, day, done, note, location_id, type_id, name FROM workouts ORDER BY id",
+            "id", "title", "day", "done", "note", "location_id", "type_id", "name",
         ),
         "workout_exercises" to table(
             "SELECT id, workout_id, exercise_id, position, status, note, location_id FROM workout_exercises ORDER BY id",
@@ -94,8 +94,8 @@ fun Store.importAll(text: String): Restored {
         for (x in d.exLocs) q.exec("INSERT INTO exercise_locations (exercise_id, location_id, machine) VALUES (?, ?, ?)", x.exerciseId, x.locationId, x.machine)
         for (w in d.workouts) {
             q.exec(
-                "INSERT INTO workouts (id, title, day, done, note, location_id, type_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                w.id, w.title, w.day, w.done, w.note, w.locationId, w.typeId,
+                "INSERT INTO workouts (id, title, day, done, note, location_id, type_id, name) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                w.id, w.title, w.day, w.done, w.note, w.locationId, w.typeId, w.name,
             )
         }
         for (r in d.wes) {

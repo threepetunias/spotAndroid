@@ -100,7 +100,7 @@ val SETTINGS_INDEX: List<SettingsEntry> = listOf(
     SettingsEntry("Tags", "groups sub-tags health issue severity injury pain tired labels notes", Route.Tags, "Tags"),
     SettingsEntry("Back up", "backup restore export import file save data copy move phone", pg("backup"), "Back up"),
     SettingsEntry("Restore", "import backup file load data replace", pg("backup"), "Back up"),
-    SettingsEntry("Tend", "link connect goals intentions app share tell tend key words phrases mark done", pg("tend"), "Tend"),
+    SettingsEntry("Tend", "link connect goals intentions app share tell tend mark done workout name rename type", pg("tend"), "Tend"),
     SettingsEntry("Help", "how to guide replay welcome onboarding start", Route.Help(), "Help"),
     SettingsEntry("Privacy policy", "privacy data collected policy legal", pg("about"), "About"),
     SettingsEntry("Medical statement", "medical device doctor disclaimer health professional", pg("about"), "About"),

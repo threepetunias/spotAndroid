@@ -109,6 +109,7 @@ fun WorkoutForm(
     day: String, onDay: (String) -> Unit,
     locationId: Long?, onLocation: (Long?) -> Unit, locations: List<Location>,
     typeId: Long?, onType: (Long?) -> Unit, types: List<WorkoutType>,
+    name: String = "", onName: ((String) -> Unit)? = null, // given only when Link to Tend is On
 ) {
     val app = LocalApp.current
     var adding by remember { mutableStateOf<String?>(null) }
@@ -125,6 +126,7 @@ fun WorkoutForm(
             Caption("Type of workout")
             TypeTiles(types.map { Option(it.id, it.name, it.icon) }, typeId, onType, addLabel = "New", onAdd = { adding = "type" })
         }
+        if (onName != null) Field("Name (optional)", name, onName, Modifier.padding(top = 6.dp), max = Limits.TITLE, placeholder = "Morning yoga", hint = "Tell Tend sends this name. Left empty, it sends the workout type.")
     }
     val kind = adding
     if (kind != null) PromptDialog(
@@ -179,6 +181,8 @@ fun WorkoutFormScreen(editId: Long?) {
     var typeId by remember(editId) { mutableStateOf<Long?>(null) }
     var selected by remember(editId) { mutableStateOf<List<Long>>(emptyList()) }
     var busy by remember(editId) { mutableStateOf(false) }
+    var name by remember(editId) { mutableStateOf("") }
+    val named = app.settings["tend"] == "1"
     var loaded by remember(editId) { mutableStateOf(editId == null) }
 
     class FormData(val locations: List<Location>, val types: List<WorkoutType>, val exercises: List<Exercise>, val past: List<WorkoutRow>, val current: WorkoutFull?)
@@ -194,7 +198,7 @@ fun WorkoutFormScreen(editId: Long?) {
     LaunchedEffect(d != null) {
         if (d != null && editId != null && !loaded) {
             val cur = d.current
-            if (cur != null) { day = cur.day; locationId = cur.locationId; typeId = cur.typeId }
+            if (cur != null) { day = cur.day; locationId = cur.locationId; typeId = cur.typeId; name = cur.name }
             loaded = true
         }
     }
@@ -216,9 +220,11 @@ fun WorkoutFormScreen(editId: Long?) {
         busy = true
         if (editId == null) {
             val ids = selected
-            app.write({ createWorkout(day, locationId, typeId, ids) }, onFail = { busy = false }) { id -> app.replace(Route.Workout(id)) }
+            val typed = if (named) name else ""
+            app.write({ createWorkout(day, locationId, typeId, ids, typed) }, onFail = { busy = false }) { id -> app.replace(Route.Workout(id)) }
         } else {
-            app.write({ updateWorkoutMeta(editId, day, locationId, typeId) }, onFail = { busy = false }) { app.back() }
+            val typed = if (named) name else null
+            app.write({ updateWorkoutMeta(editId, day, locationId, typeId, typed) }, onFail = { busy = false }) { app.back() }
         }
     }
 
@@ -233,7 +239,7 @@ fun WorkoutFormScreen(editId: Long?) {
     ) {
         Loaded(state) { data ->
             if (loaded) Column(Modifier.padding(top = 12.dp, bottom = 24.dp)) {
-                WorkoutForm(day, { day = it }, locationId, { locationId = it }, data.locations, typeId, { typeId = it }, data.types)
+                WorkoutForm(day, { day = it }, locationId, { locationId = it }, data.locations, typeId, { typeId = it }, data.types, name, if (named) ({ t: String -> name = t }) else null)
                 if (editId == null) {
                     if (data.past.isNotEmpty()) Column(Modifier.padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Caption("Copy exercises from")
@@ -243,7 +249,7 @@ fun WorkoutFormScreen(editId: Long?) {
                         Caption("Exercises · ${selected.size} chosen")
                         ExercisePicker(data.exercises, selected, { id -> selected = if (id in selected) selected - id else selected + id }, { app.go(Route.ExerciseEdit(null)) })
                     }
-                    Text("The workout is named for you from the day and place. You can add or remove exercises later from the workout screen.", color = c.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 20.dp))
+                    Text((if (named) "With no name, the workout is named for you from the day and place." else "The workout is named for you from the day and place.") + " You can add or remove exercises later from the workout screen.", color = c.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 20.dp))
                 }
             }
         }

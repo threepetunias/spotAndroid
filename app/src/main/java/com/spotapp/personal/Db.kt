@@ -9,9 +9,9 @@ import android.database.sqlite.SQLiteProgram
 
 // Storage. Every query uses bound parameters (?). No SQL is built by joining user text.
 // Placeholder lists are built only from a count of ids that were already checked as numbers.
-// The tables match the iPhone app's data model version 8, so a backup file moves between the phones.
+// The tables match the iPhone app's data model version 9, so a backup file moves between the phones.
 
-const val DB_VERSION = 8
+const val DB_VERSION = 9
 
 private fun bindAll(p: SQLiteProgram, args: Array<out Any?>) {
     for ((i, a) in args.withIndex()) {
@@ -84,6 +84,8 @@ class SpotDb(context: Context) : SQLiteOpenHelper(context.applicationContext, "s
             }
             db.execSQL("INSERT OR IGNORE INTO exercise_body_parts (exercise_id, part) SELECT id, 'mobility' FROM exercises WHERE equipment = 'practice' AND lower(name) IN ('yoga', 'pilates', 'stretching')")
         }
+        // Version 9: a workout can have a name the person typed. Empty means Spot names it from the day and place.
+        if (oldVersion < 9) db.execSQL("ALTER TABLE workouts ADD COLUMN name TEXT NOT NULL DEFAULT ''")
     }
 
     override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -174,7 +176,8 @@ private val SCHEMA = listOf(
         done INTEGER NOT NULL DEFAULT 0,
         note TEXT NOT NULL DEFAULT '',
         location_id INTEGER REFERENCES locations(id) ON DELETE SET NULL,
-        type_id INTEGER REFERENCES workout_types(id) ON DELETE SET NULL
+        type_id INTEGER REFERENCES workout_types(id) ON DELETE SET NULL,
+        name TEXT NOT NULL DEFAULT ''
     )""",
     """CREATE TABLE workout_exercises (
         id INTEGER PRIMARY KEY AUTOINCREMENT,

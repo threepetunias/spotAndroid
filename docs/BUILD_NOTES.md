@@ -93,5 +93,12 @@ NOT tested: no Gradle build or Compose compile (the new screens CelebrateScreen,
 
 ## Update 17
 - Pop-ups move up above the keyboard.
-- Tend: key words in Settings > Tend, and a Tell Tend button after a workout and in a finished workout's menu. Link: tend://completed?source=spot&day=..&match=.. (needs Tend's side).
+- Tend: a Tell Tend button after a workout and in a finished workout's menu. Link: tend://completed?source=spot&day=..&title=.. (needs Tend's side). Key words are set up in Tend.
 - No new libraries or permissions. No database change.
+
+## Update 18
+- With Link to Tend on, New workout and Workout details have a "Name (optional)" box (60 characters). A typed name is the workout's title; empty means day and place, as before.
+- Tell Tend sends the typed name, else the workout type, else no title. day = the workout's date.
+- Database version 9 (workouts.name). Backup version 9; versions 1 to 8 restore.
+- iPhone only: fixes an unescaped apostrophe in src/helpTopics.ts that was in the revised update 17 zip.
+- No new libraries or permissions.

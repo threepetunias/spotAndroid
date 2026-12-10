@@ -97,9 +97,9 @@ fun WorkoutScreen(wid: Long) {
             FinishResult(fresh?.items?.sumOf { i -> i.sets.count { s -> s.done } } ?: 0, fresh?.items?.count { i -> i.status == "done" } ?: 0)
         }) { r ->
             val line = finishLine(app.settings["voice"] ?: "gentle", r.sets, r.exercises)
-            val day = w?.day
-            if (app.settings["tend"] == "1" && day != null) {
-                app.confirm = Confirm("Workout finished", line, "Tell Tend", "OK", onOk = { app.home(); tellTend(app, context, day) }, onCancel = { app.home() })
+            val done = w
+            if (app.settings["tend"] == "1" && done != null) {
+                app.confirm = Confirm("Workout finished", line, "Tell Tend", "OK", onOk = { app.home(); tellTend(app, context, done.day, done.name.ifEmpty { done.typeName }) }, onCancel = { app.home() })
             } else app.say("Workout finished", line) { app.home() }
         }
     }
@@ -168,7 +168,7 @@ fun WorkoutScreen(wid: Long) {
             SheetRow("plus", "Add exercises") { menu = null; app.go(Route.AddExercises(w.id)) }
             SheetRow("tag", "Tag this workout") { menu = null; app.go(Route.TagPicker(w.id, null)) }
             if (withFinish) SheetRow("check", "Finish workout") { menu = null; confirmFinish() }
-            if (w.done && app.settings["tend"] == "1") SheetRow("link", "Tell Tend") { menu = null; tellTend(app, context, w.day) }
+            if (w.done && app.settings["tend"] == "1") SheetRow("link", "Tell Tend") { menu = null; tellTend(app, context, w.day, w.name.ifEmpty { w.typeName }) }
             SheetRow("trash", "Delete workout") {
                 menu = null
                 app.ask("Delete this workout?", "Everything logged in it will be deleted. This cannot be undone.", "Delete", destructive = true) {

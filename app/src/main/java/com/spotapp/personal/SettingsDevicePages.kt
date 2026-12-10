@@ -308,8 +308,6 @@ fun TendPage() {
     val ctx = LocalContext.current
     val c = colors()
     val on = app.settings["tend"] == "1"
-    val words = tendWordList(app.settings["tendWords"] ?: "")
-    var adding by remember { mutableStateOf(false) }
 
     fun open() {
         val intent = try { ctx.packageManager.getLaunchIntentForPackage(AppInfo.TEND_PACKAGE) } catch (e: Exception) { null }
@@ -320,7 +318,7 @@ fun TendPage() {
     }
 
     SPage("Tend") {
-        Text("Spot can open Tend and mark a goal done after a workout.", color = c.ink, fontSize = 17.sp, lineHeight = 25.sp, modifier = Modifier.padding(top = 16.dp))
+        Text("Spot can tell Tend about a finished workout. Choose your words in Tend.", color = c.ink, fontSize = 17.sp, lineHeight = 25.sp, modifier = Modifier.padding(top = 16.dp))
         Column(Modifier.padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Caption("Link to Tend")
             ChipRows {
@@ -328,20 +326,7 @@ fun TendPage() {
                 Chip("On", on, { app.setSetting("tend", "1") })
             }
         }
-        if (on) Column(Modifier.padding(top = 22.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Caption("Key words")
-            Text("Tend looks for these in your goal names, like stretch, do yoga or gym. Tap one to remove it.", color = c.muted, fontSize = 15.sp, lineHeight = 22.sp)
-            if (words.isNotEmpty()) ChipRows { for (w in words) Chip("$w  ✕", false, { app.setSetting("tendWords", removeTendWord(app.settings["tendWords"] ?: "", w)) }) }
-            if (words.size < TEND_MAX_WORDS) Row { BigBtn("+ Add a key word", { adding = true }, Modifier.weight(1f), secondary = true) }
-        }
         if (on) Row(Modifier.padding(top = 20.dp)) { BigBtn("Open Tend", { open() }) }
-        Text("Health tags and notes stay in Spot and are never sent anywhere. When you tap Tell Tend, only the workout day and your key words go to Tend.", color = c.muted, fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 24.dp, bottom = 24.dp))
+        Text("Health tags and notes stay in Spot and are never sent anywhere. When you tap Tell Tend, only the workout date and its name or type go to Tend.", color = c.muted, fontSize = 15.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 24.dp, bottom = 24.dp))
     }
-    if (adding) PromptDialog("New key word", { adding = false }, onSubmit = { typed ->
-        try {
-            app.setSetting("tendWords", addTendWord(app.settings["tendWords"] ?: "", typed)) { adding = false }
-        } catch (e: InputError) {
-            app.fail(e)
-        }
-    }, maxLength = TEND_MAX_LENGTH, placeholder = "go for a run")
 }

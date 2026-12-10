@@ -2,9 +2,9 @@ package com.spotapp.personal
 
 // Reads and checks a backup file. Nothing here touches the database: the whole file is checked first,
 // and the store writes it only when every row passes. Bad input is rejected, never repaired.
-// Backup versions 1 to 8 are read (the same files the iPhone app makes), version 8 is written.
+// Backup versions 1 to 9 are read (the same files the iPhone app makes), version 9 is written.
 
-const val BACKUP_VERSION = 8
+const val BACKUP_VERSION = 9
 
 class BLocation(val id: Long, val name: String, val icon: String, val color: String)
 class BType(val id: Long, val name: String, val icon: String)
@@ -23,6 +23,7 @@ class BWeAsana(val id: Long, val weId: Long, val position: Int, val name: String
 class BExLoc(val exerciseId: Long, val locationId: Long, val machine: String)
 class BWorkout(
     val id: Long, val title: String, val day: String, val done: Int, val note: String, val locationId: Long?, val typeId: Long?,
+    val name: String = "",
 )
 class BWe(
     val id: Long, val workoutId: Long, val exerciseId: Long, val position: Int, val status: String, val note: String, val locationId: Long?,
@@ -65,7 +66,7 @@ fun parseBackup(text: String): BackupData {
     val o = raw as Map<String, Any?>
     if (o["app"] != "spot") throw InputError("This is not a Spot backup file.")
     val version = (o["version"] as? Long)?.toInt()
-    if (version == null || version < 1 || version > 8) throw InputError("This backup was made by a different version of Spot.")
+    if (version == null || version < 1 || version > 9) throw InputError("This backup was made by a different version of Spot.")
     val old = version == 1
     val pre3 = version <= 2
     val pre4 = version < 4
@@ -171,6 +172,7 @@ fun parseBackup(text: String): BackupData {
             id(r["id"], "Workout id"), cleanText(r["title"], "Title", 1, Limits.TITLE), cleanDay(r["day"]),
             cleanInt(r["done"], "Done", 0, 1).toInt(), cleanOptionalText(r["note"], "Note", Limits.NOTE, true),
             if (old) null else optId(r["location_id"], "Location"), if (old) null else optId(r["type_id"], "Workout type"),
+            cleanOptionalText(r["name"], "Name", Limits.TITLE),
         )
     }
     val we = rows(o["workout_exercises"], "workout exercises", 200000).map { r ->

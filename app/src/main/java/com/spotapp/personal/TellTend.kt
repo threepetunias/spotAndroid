@@ -4,11 +4,11 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 
-// Opens Tend so it can mark a matching goal done. With no key words yet, offers the Settings page instead.
-fun tellTend(app: AppState, ctx: Context, day: String) {
-    val link = tendDoneLink(day, app.settings["tendWords"] ?: "")
+// Opens Tend with the workout's day and name.
+fun tellTend(app: AppState, ctx: Context, day: String, name: String) {
+    val link = tendDoneLink(day, name)
     if (link == null) {
-        app.ask("Add a key word first", "Add key words in Settings, Tend.", "Open Settings") { app.goSettings(Route.Page("tend")) }
+        app.say("Could not tell Tend", "This workout has no day that can be sent.")
         return
     }
     try {

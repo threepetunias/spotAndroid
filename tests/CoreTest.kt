@@ -334,7 +334,7 @@ fun main() {
     rejects("v7: band weight huge") { parse(mut(v7(), "bands") { it["weight"] = 99999.0 }) }
     rejects("v7: bad band color") { parse(mut(v7(), "bands") { it["color"] = "#123456" }) }
     rejects("v7: bands missing") { parse(v7().also { it.remove("bands") }) }
-    rejects("version 9") { parse(v7().also { it["version"] = 9L }) }
+    rejects("version 10") { parse(v7().also { it["version"] = 10L }) }
 
     // ---- update 16, part 2: version 8 files, goals, asanas, classes, flows, What's new ----
     fun v8(): MutableMap<String, Any?> {
@@ -382,7 +382,7 @@ fun main() {
     rejects("v8: we_asanas missing") { parse(v8().also { it.remove("we_asanas") }) }
     rejects("v8: practice listed twice") { parse(v8().also { it["we_practice"] = (it["we_practice"] as List<*>) + (it["we_practice"] as List<*>) }) }
     eq("seenUpdate is not restored", parse(v8().also { (it["settings"] as MutableMap<String, Any?>)["seenUpdate"] = "3" }).settings.containsKey("seenUpdate"), false)
-    eq("backup version is 8", BACKUP_VERSION, 8)
+    eq("backup version is 9", BACKUP_VERSION, 9)
 
     // practice equipment
     eq("practice logs time", defaultTracks("practice"), listOf("time")); eq("practice has no places", needsPlace("practice"), false)

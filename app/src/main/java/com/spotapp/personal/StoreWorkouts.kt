@@ -77,8 +77,9 @@ private fun Store.addExercisesTx(workoutId: Long, exerciseIds: List<Long>) {
     }
 }
 
-fun Store.createWorkout(day: String, locationId: Long?, typeId: Long?, exerciseIds: List<Long>): Long {
+fun Store.createWorkout(day: String, locationId: Long?, typeId: Long?, exerciseIds: List<Long>, name: String = ""): Long {
     val d = cleanDay(day)
+    val typed = cleanOptionalText(name, "Name", Limits.TITLE)
     val loc = locationId?.let { cleanInt(it, "Location", 1, 1_000_000_000) }
     val typ = typeId?.let { cleanInt(it, "Workout type", 1, 1_000_000_000) }
     val ids = exerciseIds.map { cleanInt(it, "Exercise", 1, 1_000_000_000) }
@@ -86,8 +87,8 @@ fun Store.createWorkout(day: String, locationId: Long?, typeId: Long?, exerciseI
     return q.tx {
         requireRow("locations", loc, "That location")
         requireRow("workout_types", typ, "That workout type")
-        val title = makeTitle(d, loc, null)
-        val id = q.insert("INSERT INTO workouts (title, day, location_id, type_id) VALUES (?, ?, ?, ?)", title, d, loc, typ)
+        val title = typed.ifEmpty { makeTitle(d, loc, null) }
+        val id = q.insert("INSERT INTO workouts (title, name, day, location_id, type_id) VALUES (?, ?, ?, ?, ?)", title, typed, d, loc, typ)
         addExercisesTx(id, ids)
         id
     }
@@ -101,11 +102,11 @@ fun Store.addExercisesToWorkout(workoutId: Long, exerciseIds: List<Long>) {
 
 fun Store.getWorkout(id: Long): WorkoutFull? {
     val w = q.first(
-        """SELECT w.id, w.title, w.day, w.done, w.note, w.location_id, w.type_id, l.name, t.name, t.icon
+        """SELECT w.id, w.title, w.day, w.done, w.note, w.location_id, w.type_id, l.name, t.name, t.icon, w.name
            FROM workouts w LEFT JOIN locations l ON l.id = w.location_id LEFT JOIN workout_types t ON t.id = w.type_id
            WHERE w.id = ?""",
         id,
-    ) { c -> Triple(c.long(0), listOf(c.str(1), c.str(2), c.str(4), c.str(7), c.str(8), c.str(9)), listOf(c.getInt(3), c.longOrNull(5), c.longOrNull(6))) }
+    ) { c -> Triple(c.long(0), listOf(c.str(1), c.str(2), c.str(4), c.str(7), c.str(8), c.str(9), c.str(10)), listOf(c.getInt(3), c.longOrNull(5), c.longOrNull(6))) }
         ?: return null
     val (wid, txt, misc) = w
     val done = (misc[0] as Int) == 1
@@ -137,7 +138,7 @@ fun Store.getWorkout(id: Long): WorkoutFull? {
     }
     return WorkoutFull(
         wid, txt[0], txt[1], done, txt[2], getLinks(TagTarget.OfWorkout(wid), paths), items,
-        wLoc, txt[3], wType, txt[4], txt[5],
+        wLoc, txt[3], wType, txt[4], txt[5], txt[6],
     )
 }
 
@@ -145,7 +146,8 @@ fun Store.setWorkoutDone(id: Long, done: Boolean) {
     q.exec("UPDATE workouts SET done = ? WHERE id = ?", done, cleanInt(id, "Workout", 1, 1_000_000_000))
 }
 
-fun Store.updateWorkoutMeta(id: Long, day: String, locationId: Long?, typeId: Long?) {
+// name = null (the box is hidden) keeps the one already there; an empty one goes back to the day and place.
+fun Store.updateWorkoutMeta(id: Long, day: String, locationId: Long?, typeId: Long?, name: String? = null) {
     val wid = cleanInt(id, "Workout", 1, 1_000_000_000)
     val d = cleanDay(day)
     val loc = locationId?.let { cleanInt(it, "Location", 1, 1_000_000_000) }
@@ -153,8 +155,9 @@ fun Store.updateWorkoutMeta(id: Long, day: String, locationId: Long?, typeId: Lo
     q.tx {
         requireRow("locations", loc, "That location")
         requireRow("workout_types", typ, "That workout type")
-        val title = makeTitle(d, loc, wid)
-        q.exec("UPDATE workouts SET title = ?, day = ?, location_id = ?, type_id = ? WHERE id = ?", title, d, loc, typ, wid)
+        val typed = if (name == null) q.first("SELECT name FROM workouts WHERE id = ?", wid) { it.str(0) } ?: "" else cleanOptionalText(name, "Name", Limits.TITLE)
+        val title = typed.ifEmpty { makeTitle(d, loc, wid) }
+        q.exec("UPDATE workouts SET title = ?, name = ?, day = ?, location_id = ?, type_id = ? WHERE id = ?", title, typed, d, loc, typ, wid)
     }
 }
 

@@ -107,6 +107,7 @@ data class WeFull(
 data class WorkoutFull(
     val id: Long, val title: String, val day: String, val done: Boolean, val note: String, val tags: List<TagLink>,
     val items: List<WeFull>, val locationId: Long?, val locationName: String, val typeId: Long?, val typeName: String, val icon: String,
+    val name: String = "",
 )
 data class WorkoutRow(
     val id: Long, val title: String, val day: String, val done: Boolean, val exCount: Int, val exDone: Int,
@@ -180,7 +181,7 @@ val SETTING_KEYS: List<String> = listOf(
     "ppMachine", "ppFree", "ppCable", "ppBody", "ppCardio", "ppOther", "colorByBody",
 ) + BP_COLOR_KEYS + listOf(
     "recStyle", "recPeriod", "recColorBy", "widgetOrder", "wToday", "wGarden", "wBalance", "wWeek", "wFun",
-    "sToday", "sGarden", "sBalance", "sWeek", "sFun", "pGarden", "pBalance", "pFun", "lockCard", "seenUpdate", "tendWords",
+    "sToday", "sGarden", "sBalance", "sWeek", "sFun", "pGarden", "pBalance", "pFun", "lockCard", "seenUpdate",
 )
 
 private val ON_OFF = listOf("on", "off")
@@ -214,7 +215,6 @@ val SETTING_VALUES: Map<String, List<String>> = mapOf(
     "pGarden" to PERIODS3, "pBalance" to PERIODS3, "pFun" to PERIODS3,
     "lockCard" to ON_OFF,
     "seenUpdate" to emptyList(), // the newest What's new update number the person has seen (digits)
-    "tendWords" to emptyList(), // key words for Tell Tend, one per line
 )
 
 private val HEX = Regex("^#[0-9A-Fa-f]{6}$")
@@ -223,7 +223,6 @@ private val SEEN_UPDATE = Regex("^[0-9]{1,3}$")
 fun validSettingValue(key: String, v: Any?): Boolean {
     if (v !is String || key !in SETTING_KEYS) return false
     if (key in BP_COLOR_KEYS) return HEX.matches(v)
-    if (key == "tendWords") return validTendWords(v)
     if (key == "seenUpdate") return SEEN_UPDATE.matches(v)
     if (key == "widgetOrder") {
         val parts = v.split(",")
@@ -247,7 +246,7 @@ val SETTING_DEFAULTS: Map<String, String> = mapOf(
     "widgetOrder" to "today,garden,balance,week,fun", "wToday" to "on", "wGarden" to "on", "wBalance" to "on", "wWeek" to "on", "wFun" to "off",
     "sToday" to "button", "sGarden" to "garden", "sBalance" to "seesaw", "sWeek" to "strip", "sFun" to "comparison",
     "pGarden" to "week", "pBalance" to "month", "pFun" to "month",
-    "lockCard" to "on", "seenUpdate" to "0", "tendWords" to "",
+    "lockCard" to "on", "seenUpdate" to "0",
 )
 
 // Which setting turns push/pull on for each kind of equipment.
