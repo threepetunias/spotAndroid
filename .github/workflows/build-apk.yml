@@ -23,6 +23,23 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@748248ddd2a24f49513d8f472f81c3a07d4d50e1 # v4.4.4
+      # Test builds are signed with one fixed test key, so each new test APK installs over the previous one.
+      # This is a test-only key, separate from the Google Play upload key below.
+      # It needs two repository secrets: SPOT_TEST_KEYSTORE_BASE64 and SPOT_TEST_KEY_PASSWORD.
+      - name: Set up the fixed test key
+        env:
+          SPOT_TEST_KEYSTORE_BASE64: ${{ secrets.SPOT_TEST_KEYSTORE_BASE64 }}
+          SPOT_TEST_KEY_PASSWORD: ${{ secrets.SPOT_TEST_KEY_PASSWORD }}
+        run: |
+          if [ -z "$SPOT_TEST_KEYSTORE_BASE64" ] || [ -z "$SPOT_TEST_KEY_PASSWORD" ]; then
+            echo "::warning::The test key secrets are not set. This APK gets a one-off key and cannot be installed over an older Spot test build."
+            exit 0
+          fi
+          printf '%s' "$SPOT_TEST_KEYSTORE_BASE64" | tr -d ' \r\n\t"' | base64 -d > "$RUNNER_TEMP/spot-test.p12" || { echo "::error::SPOT_TEST_KEYSTORE_BASE64 is not valid base64 text. Re-copy the whole value."; exit 1; }
+          [ -s "$RUNNER_TEMP/spot-test.p12" ] || { echo "::error::The test keystore came out empty."; exit 1; }
+          echo "SPOT_TEST_KEYSTORE_FILE=$RUNNER_TEMP/spot-test.p12" >> "$GITHUB_ENV"
+          echo "SPOT_TEST_KEY_PASSWORD=$SPOT_TEST_KEY_PASSWORD" >> "$GITHUB_ENV"
+          echo "::add-mask::$SPOT_TEST_KEY_PASSWORD"
       - name: Build debug APK
         run: chmod +x gradlew && ./gradlew assembleDebug --stacktrace
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
