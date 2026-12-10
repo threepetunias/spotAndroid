@@ -31,18 +31,20 @@ private fun Store.makeTitle(day: String, locationId: Long?, selfId: Long?): Stri
 }
 
 private const val SET_NUMS = "weight, reps, intensity, incline, minutes, distance, other"
+// The numbers plus which side and which band: what is copied when sets are copied.
+private const val SET_COPY = "$SET_NUMS, side, band_id"
 
 private fun numsOf(c: android.database.Cursor, from: Int = 0) = SetNums(
     weight = c.dbl(from), reps = c.getInt(from + 1), intensity = c.dbl(from + 2), incline = c.dbl(from + 3),
     minutes = c.dbl(from + 4), distance = c.dbl(from + 5), other = c.dbl(from + 6),
+    side = c.str(from + 7), bandId = c.longOrNull(from + 8),
 )
 
-private fun Store.insertSet(weId: Long, position: Int, n: SetNums) {
-    q.exec(
-        "INSERT INTO sets (we_id, position, weight, reps, intensity, incline, minutes, distance, other, done) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
-        weId, position, n.weight, n.reps, n.intensity, n.incline, n.minutes, n.distance, n.other,
+internal fun Store.insertSet(weId: Long, position: Int, n: SetNums): Long =
+    q.insert(
+        "INSERT INTO sets (we_id, position, weight, reps, intensity, incline, minutes, distance, other, side, band_id, done) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
+        weId, position, n.weight, n.reps, n.intensity, n.incline, n.minutes, n.distance, n.other, n.side, n.bandId,
     )
-}
 
 // The sets a new exercise starts with: its own Starting sets choice, else the one in Settings (see planSets).
 private fun Store.seedSets(weId: Long, exerciseId: Long) {
@@ -60,7 +62,7 @@ private fun Store.seedSets(weId: Long, exerciseId: Long) {
            ORDER BY w.day DESC, e.id DESC LIMIT 1""",
         exerciseId, weId,
     ) { it.long(0) }
-    val previous = if (last != null) q.map("SELECT $SET_NUMS FROM sets WHERE we_id = ? AND done = 1 ORDER BY position, id", last) { numsOf(it) } else emptyList()
+    val previous = if (last != null) q.map("SELECT $SET_COPY FROM sets WHERE we_id = ? AND done = 1 ORDER BY position, id", last) { numsOf(it) } else emptyList()
     var p = 0
     for (n in planSets(mode, previous, defaultCount, countsSets)) insertSet(weId, p++, n)
 }
@@ -118,7 +120,7 @@ fun Store.getWorkout(id: Long): WorkoutFull? {
     val exes = exercisesAt(weRows.map { (it[4] as Long) to ((it[5] as Long?) ?: wLoc) })
     val setsByWe = HashMap<Long, MutableList<SetRow>>()
     q.map(
-        """SELECT s.we_id, s.id, s.position, s.done, s.weight, s.reps, s.intensity, s.incline, s.minutes, s.distance, s.other
+        """SELECT s.we_id, s.id, s.position, s.done, s.weight, s.reps, s.intensity, s.incline, s.minutes, s.distance, s.other, s.side, s.band_id
            FROM sets s JOIN workout_exercises e ON e.id = s.we_id WHERE e.workout_id = ? ORDER BY s.position, s.id""",
         wid,
     ) {
@@ -207,12 +209,48 @@ fun Store.removeWe(weId: Long) {
 fun Store.addSet(weId: Long): Long {
     val id = cleanInt(weId, "Item", 1, 1_000_000_000)
     if (q.count("SELECT COUNT(*) FROM sets WHERE we_id = ?", id) >= Limits.MAX_SETS) throw InputError("At most ${Limits.MAX_SETS} sets.")
-    val last = q.first("SELECT $SET_NUMS, position FROM sets WHERE we_id = ? ORDER BY position DESC, id DESC LIMIT 1", id) { numsOf(it) to it.getInt(7) }
-    val n = last?.first ?: BLANK_SET
-    return q.insert(
-        "INSERT INTO sets (we_id, position, weight, reps, intensity, incline, minutes, distance, other, done) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0)",
-        id, if (last != null) last.second + 1 else 0, n.weight, n.reps, n.intensity, n.incline, n.minutes, n.distance, n.other,
-    )
+    val last = q.first("SELECT $SET_COPY, position FROM sets WHERE we_id = ? ORDER BY position DESC, id DESC LIMIT 1", id) { numsOf(it) to it.getInt(9) }
+    return insertSet(id, if (last != null) last.second + 1 else 0, last?.first ?: BLANK_SET)
+}
+
+// "Add L and R": a Left row and a Right row together, both copied from the last set. Each is its own set, so the reps can differ per side.
+// Returns the id of the Left row.
+fun Store.addSidePair(weId: Long): Long {
+    val id = cleanInt(weId, "Item", 1, 1_000_000_000)
+    return q.tx {
+        if (q.count("SELECT COUNT(*) FROM sets WHERE we_id = ?", id) + 2 > Limits.MAX_SETS) throw InputError("At most ${Limits.MAX_SETS} sets.")
+        val last = q.first("SELECT $SET_COPY, position FROM sets WHERE we_id = ? ORDER BY position DESC, id DESC LIMIT 1", id) { numsOf(it) to it.getInt(9) }
+        val base = last?.first ?: BLANK_SET
+        val p = if (last != null) last.second + 1 else 0
+        val left = insertSet(id, p, base.copy(side = "L"))
+        insertSet(id, p + 1, base.copy(side = "R"))
+        left
+    }
+}
+
+// Tags one set as Left, Right or neither. Only that one row changes.
+fun Store.setSetSide(setId: Long, side: String) {
+    val s = cleanOneOf(side, "Side", SIDES)
+    q.exec("UPDATE sets SET side = ? WHERE id = ?", s, cleanInt(setId, "Set", 1, 1_000_000_000))
+}
+
+// Which band, or none, was used for one set. Later sets not yet done that had the same band follow it, like the numbers do.
+fun Store.setSetBand(setId: Long, bandId: Long?) {
+    val id = cleanInt(setId, "Set", 1, 1_000_000_000)
+    val band = bandId?.let { cleanInt(it, "Band", 1, 1_000_000_000) }
+    q.tx {
+        if (band != null && q.first("SELECT id FROM bands WHERE id = ?", band) { 1 } == null) throw InputError("That band no longer exists.")
+        val cur = q.first("SELECT we_id, position, band_id FROM sets WHERE id = ?", id) { Triple(it.long(0), it.getInt(1), it.longOrNull(2)) }
+        if (cur != null) {
+            q.exec("UPDATE sets SET band_id = ? WHERE id = ?", band, id)
+            if (cur.third != band) {
+                q.exec(
+                    "UPDATE sets SET band_id = ? WHERE we_id = ? AND done = 0 AND band_id IS ? AND id <> ? AND (position > ? OR (position = ? AND id > ?))",
+                    band, cur.first, cur.third, id, cur.second, cur.second, id,
+                )
+            }
+        }
+    }
 }
 
 // Which number, and its limit, for each thing that can be written down. The column names are fixed here, never taken from input.
@@ -227,18 +265,21 @@ private val NUM_FIELDS = listOf(
     NumField("other", "other", "Other", Limits.MAX_OTHER, false),
 )
 
+private class Held(val weId: Long, val position: Int, val value: Double, val side: String)
+
 // Writes one number of a set. The number is held: later sets of this exercise that are not done yet and had the same old number follow it.
 fun Store.updateSetNumber(setId: Long, key: String, value: Double) {
     val sid = cleanInt(setId, "Set", 1, 1_000_000_000)
     val f = NUM_FIELDS.firstOrNull { it.key == key } ?: throw InputError("That is not something Spot writes down.")
     val v = if (f.whole) cleanInt(Math.round(value), f.label, 0, f.max.toLong()).toDouble() else cleanNum(value, f.label, 0.0, f.max)
     q.tx {
-        val cur = q.first("SELECT we_id, position, ${f.col} FROM sets WHERE id = ?", sid) { Triple(it.long(0), it.getInt(1), it.dbl(2)) }
+        val cur = q.first("SELECT we_id, position, ${f.col}, side FROM sets WHERE id = ?", sid) { Held(it.long(0), it.getInt(1), it.dbl(2), it.str(3)) }
         q.exec("UPDATE sets SET ${f.col} = ? WHERE id = ?", v, sid)
-        if (cur != null && cur.third != v) {
+        if (cur != null && cur.value != v) {
+            // Only rows on the same side follow, so changing the Left reps never moves the Right reps.
             q.exec(
-                "UPDATE sets SET ${f.col} = ? WHERE we_id = ? AND done = 0 AND ${f.col} = ? AND id <> ? AND (position > ? OR (position = ? AND id > ?))",
-                v, cur.first, cur.third, sid, cur.second, cur.second, sid,
+                "UPDATE sets SET ${f.col} = ? WHERE we_id = ? AND done = 0 AND ${f.col} = ? AND side = ? AND id <> ? AND (position > ? OR (position = ? AND id > ?))",
+                v, cur.weId, cur.value, cur.side, sid, cur.position, cur.position, sid,
             )
         }
     }

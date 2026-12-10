@@ -68,6 +68,7 @@ fun HomeScreen() {
     val order = readCardOrder(s["widgetOrder"] ?: "")
     val on = { k: String -> s[WIDGET_INFO.getValue(k).onKey] == "on" }
 
+    WhatsNewDialog()
     ScreenFrame(
         title = "Spot", back = false, help = "home", cog = true, insights = true,
         bottom = { TabBar(Route.Home) },

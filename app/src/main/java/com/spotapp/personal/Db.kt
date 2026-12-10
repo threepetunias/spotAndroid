@@ -9,9 +9,9 @@ import android.database.sqlite.SQLiteProgram
 
 // Storage. Every query uses bound parameters (?). No SQL is built by joining user text.
 // Placeholder lists are built only from a count of ids that were already checked as numbers.
-// The tables match the iPhone app's data model version 6, so a backup file moves between the phones.
+// The tables match the iPhone app's data model version 8, so a backup file moves between the phones.
 
-const val DB_VERSION = 6
+const val DB_VERSION = 8
 
 private fun bindAll(p: SQLiteProgram, args: Array<out Any?>) {
     for ((i, a) in args.withIndex()) {
@@ -57,6 +57,32 @@ class SpotDb(context: Context) : SQLiteOpenHelper(context.applicationContext, "s
                 "UPDATE exercises SET tracks = 'weight,reps' WHERE equipment = 'cardio' AND id IN " +
                     "(SELECT e.exercise_id FROM workout_exercises e JOIN sets s ON s.we_id = e.id)",
             )
+        }
+        if (oldVersion < 7) {
+            // Resistance bands, Left and right on an exercise, and the side and band of each set.
+            db.execSQL("CREATE TABLE bands (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE, color TEXT NOT NULL DEFAULT '', weight REAL NOT NULL DEFAULT 0)")
+            db.execSQL("ALTER TABLE exercises ADD COLUMN sides INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE sets ADD COLUMN side TEXT NOT NULL DEFAULT ''")
+            db.execSQL("ALTER TABLE sets ADD COLUMN band_id INTEGER REFERENCES bands(id) ON DELETE SET NULL")
+        }
+        if (oldVersion < 8) {
+            // Celebrate goals, yoga/Pilates/stretching lists, and the practice details of a session.
+            db.execSQL("CREATE TABLE goals (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, period TEXT NOT NULL, target INTEGER NOT NULL)")
+            db.execSQL("CREATE TABLE classes (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE)")
+            db.execSQL("CREATE TABLE asanas (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE, grp TEXT NOT NULL DEFAULT 'Mine', sides INTEGER NOT NULL DEFAULT 0)")
+            db.execSQL("CREATE TABLE asana_hidden (name TEXT PRIMARY KEY COLLATE NOCASE)")
+            db.execSQL("CREATE TABLE flows (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE)")
+            db.execSQL("CREATE TABLE flow_items (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER NOT NULL REFERENCES flows(id) ON DELETE CASCADE, position INTEGER NOT NULL, name TEXT NOT NULL)")
+            db.execSQL("CREATE TABLE we_practice (we_id INTEGER PRIMARY KEY REFERENCES workout_exercises(id) ON DELETE CASCADE, class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL, list_mode INTEGER NOT NULL DEFAULT 0)")
+            db.execSQL("CREATE TABLE we_asanas (id INTEGER PRIMARY KEY AUTOINCREMENT, we_id INTEGER NOT NULL REFERENCES workout_exercises(id) ON DELETE CASCADE, position INTEGER NOT NULL, name TEXT NOT NULL, sides INTEGER NOT NULL DEFAULT 0, flow INTEGER NOT NULL DEFAULT 0, members TEXT NOT NULL DEFAULT '')")
+            // An existing install gets Yoga, Pilates and Stretching ready to use (a new install starts empty, like any other exercise list).
+            for ((name, icon) in listOf("Yoga" to "yoga", "Pilates" to "stretching_2", "Stretching" to "stretching")) {
+                db.execSQL(
+                    "INSERT INTO exercises (name, icon, equipment, tracks) SELECT ?, ?, 'practice', '' WHERE NOT EXISTS (SELECT 1 FROM exercises WHERE name = ? COLLATE NOCASE)",
+                    arrayOf<Any>(name, icon, name),
+                )
+            }
+            db.execSQL("INSERT OR IGNORE INTO exercise_body_parts (exercise_id, part) SELECT id, 'mobility' FROM exercises WHERE equipment = 'practice' AND lower(name) IN ('yoga', 'pilates', 'stretching')")
         }
     }
 
@@ -131,8 +157,10 @@ private val SCHEMA = listOf(
         link TEXT NOT NULL DEFAULT '',
         start_mode TEXT NOT NULL DEFAULT '',
         tracks TEXT NOT NULL DEFAULT '',
-        other_label TEXT NOT NULL DEFAULT ''
+        other_label TEXT NOT NULL DEFAULT '',
+        sides INTEGER NOT NULL DEFAULT 0
     )""",
+    "CREATE TABLE bands (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE, color TEXT NOT NULL DEFAULT '', weight REAL NOT NULL DEFAULT 0)",
     """CREATE TABLE exercise_locations (
         exercise_id INTEGER NOT NULL REFERENCES exercises(id) ON DELETE CASCADE,
         location_id INTEGER NOT NULL REFERENCES locations(id) ON DELETE CASCADE,
@@ -168,7 +196,9 @@ private val SCHEMA = listOf(
         incline REAL NOT NULL DEFAULT 0,
         minutes REAL NOT NULL DEFAULT 0,
         distance REAL NOT NULL DEFAULT 0,
-        other REAL NOT NULL DEFAULT 0
+        other REAL NOT NULL DEFAULT 0,
+        side TEXT NOT NULL DEFAULT '',
+        band_id INTEGER REFERENCES bands(id) ON DELETE SET NULL
     )""",
     """CREATE TABLE tags (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -197,6 +227,14 @@ private val SCHEMA = listOf(
         PRIMARY KEY (exercise_id, tag_id)
     )""",
     "CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+    "CREATE TABLE goals (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, period TEXT NOT NULL, target INTEGER NOT NULL)",
+    "CREATE TABLE classes (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE)",
+    "CREATE TABLE asanas (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE, grp TEXT NOT NULL DEFAULT 'Mine', sides INTEGER NOT NULL DEFAULT 0)",
+    "CREATE TABLE asana_hidden (name TEXT PRIMARY KEY COLLATE NOCASE)",
+    "CREATE TABLE flows (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE)",
+    "CREATE TABLE flow_items (id INTEGER PRIMARY KEY AUTOINCREMENT, flow_id INTEGER NOT NULL REFERENCES flows(id) ON DELETE CASCADE, position INTEGER NOT NULL, name TEXT NOT NULL)",
+    "CREATE TABLE we_practice (we_id INTEGER PRIMARY KEY REFERENCES workout_exercises(id) ON DELETE CASCADE, class_id INTEGER REFERENCES classes(id) ON DELETE SET NULL, list_mode INTEGER NOT NULL DEFAULT 0)",
+    "CREATE TABLE we_asanas (id INTEGER PRIMARY KEY AUTOINCREMENT, we_id INTEGER NOT NULL REFERENCES workout_exercises(id) ON DELETE CASCADE, position INTEGER NOT NULL, name TEXT NOT NULL, sides INTEGER NOT NULL DEFAULT 0, flow INTEGER NOT NULL DEFAULT 0, members TEXT NOT NULL DEFAULT '')",
     "CREATE INDEX idx_we_workout ON workout_exercises(workout_id)",
     "CREATE INDEX idx_we_exercise ON workout_exercises(exercise_id)",
     "CREATE INDEX idx_sets_we ON sets(we_id)",

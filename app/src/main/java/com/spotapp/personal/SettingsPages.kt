@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -436,6 +437,74 @@ fun PushPullPage() {
         for (k in KINDS) {
             val key = PUSH_PULL_KEY[k] ?: continue
             OnOff(EQUIPMENT_LABELS[k] ?: k, app.settings[key] == "on") { app.setSetting(key, if (it) "on" else "off") }
+        }
+    }
+}
+
+
+// ---------- Resistance bands ----------
+
+@Composable
+fun BandsPage() {
+    val app = LocalApp.current
+    val c = colors()
+    val st = load { listBands() }
+    var editing by remember { mutableStateOf<Band?>(null) }
+    var isNew by remember { mutableStateOf(false) }
+    var name by remember { mutableStateOf("") }
+    var color by remember { mutableStateOf("") }
+    var weight by remember { mutableStateOf("") }
+    val unit = if (app.settings["unit"] == "kg") "kg" else "lb"
+
+    fun open(x: Band?) {
+        isNew = x == null
+        editing = x ?: Band(0, "", "", 0.0)
+        name = x?.name ?: ""
+        color = x?.color ?: ""
+        weight = if (x == null || x.weight == 0.0) "" else num(x.weight)
+    }
+    fun close() { editing = null; name = ""; color = ""; weight = "" }
+
+    SPage("Resistance bands", add = "Add a band" to { open(null) }) {
+        Intro("The bands you own. Give each one a name that tells it apart (a color, a number, \"Red short\"), and a color and weight if you like. On a resistance band exercise you pick a band for each set.")
+        Loaded(st) { list ->
+            Column(Modifier.padding(top = 18.dp)) {
+                if (list.isEmpty()) Text("No bands yet.", color = c.ink, fontSize = 17.sp, modifier = Modifier.padding(top = 8.dp))
+                list.forEachIndexed { i, r ->
+                    if (i > 0) Divider()
+                    ListRow(r.name, sub = if (r.weight > 0) "${num(r.weight)} $unit" else null, onClick = { open(r) }, right = {
+                        Box(
+                            Modifier.size(28.dp).clip(CircleShape).background(if (r.color.isEmpty()) c.chip else hexColor(r.color))
+                                .border(1.dp, c.edge, CircleShape).semantics { contentDescription = if (r.color.isEmpty()) "No color" else "Band color" },
+                        )
+                    })
+                }
+            }
+        }
+    }
+    val e = editing
+    if (e != null) SpotSheet(if (isNew) "New band" else "Band", onClose = { close() }) {
+        Field("Name", name, { name = it }, max = Limits.BAND, placeholder = "Red")
+        Field("Weight in $unit (optional)", weight, { weight = it }, max = 6, placeholder = "15", keyboard = KeyboardType.Decimal)
+        Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Caption("Color (optional)")
+            Swatches(BAND_COLORS, color, "Band color") { color = it }
+            Row { Chip("No color", color.isEmpty(), { color = "" }) }
+        }
+        Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            BigBtn("Cancel", { close() }, Modifier.weight(1f), secondary = true)
+            BigBtn("Save", {
+                val id = if (isNew) null else e.id
+                val w = if (weight.isBlank()) 0.0 else weight.trim().replace(',', '.').toDoubleOrNull()
+                if (w == null) app.fail(InputError("The weight must be a number.")) else app.write({ saveBand(id, name, color, w) }, then = { close() })
+            }, Modifier.weight(1f), enabled = name.trim().isNotEmpty())
+        }
+        if (!isNew) Row(Modifier.padding(top = 12.dp)) {
+            BigBtn("Delete", {
+                app.ask("Delete this band?", "Sets you logged with it keep their numbers. They just lose the band name.", "Delete", true) {
+                    app.write({ deleteBand(e.id) }, then = { close() })
+                }
+            }, Modifier.weight(1f), secondary = true)
         }
     }
 }

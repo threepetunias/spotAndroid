@@ -585,13 +585,13 @@ fun NumberField(value: Double, label: String, size: Int, max: Double, integer: B
     }
 }
 
-// Bottom menu. The four tabs replace each other (no sliding), so it feels like one app with four rooms.
+// Bottom menu. The five tabs replace each other (no sliding), so it feels like one app with five rooms.
 @Composable
 fun TabBar(current: Route?) {
     val app = LocalApp.current
     val c = colors()
     data class T(val route: Route, val label: String, val icon: String)
-    val tabs = listOf(T(Route.Home, "Home", "home"), T(Route.Prs, "PRs", "trophy"), T(Route.Timer, "Timer", "timer"), T(Route.Log, "Log", "list"))
+    val tabs = listOf(T(Route.Home, "Home", "home"), T(Route.Prs, "PRs", "trophy"), T(Route.Celebrate, "Celebrate", "star"), T(Route.Timer, "Timer", "timer"), T(Route.Log, "Log", "list"))
     Row(Modifier.fillMaxWidth().background(c.card).navigationBarsPadding().padding(top = 6.dp, bottom = 4.dp)) {
         for (t in tabs) {
             val on = t.route == current

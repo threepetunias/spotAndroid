@@ -130,6 +130,7 @@ fun WelcomeScreen() {
     val p = WELCOME_PAGES[page.coerceIn(0, last)]
 
     fun finish() {
+        app.setSetting("seenUpdate", CURRENT_UPDATE.toString()) {}
         app.setSetting("onboarded", "1") { if (app.stack.size > 1) app.back() else app.home() }
     }
 

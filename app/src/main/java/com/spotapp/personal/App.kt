@@ -22,6 +22,7 @@ import java.util.concurrent.Executors
 sealed class Route {
     object Home : Route()
     object Prs : Route()
+    object Celebrate : Route()
     object Timer : Route()
     object Log : Route()
     object Insights : Route()
@@ -44,7 +45,7 @@ sealed class Route {
     data class PickIcon(val current: String) : Route()
 }
 
-val TAB_ROUTES: List<Route> = listOf(Route.Home, Route.Prs, Route.Timer, Route.Log)
+val TAB_ROUTES: List<Route> = listOf(Route.Home, Route.Prs, Route.Celebrate, Route.Timer, Route.Log)
 
 class Confirm(
     val title: String, val message: String, val okLabel: String,

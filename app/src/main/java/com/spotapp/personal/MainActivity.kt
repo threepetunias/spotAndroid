@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
         app?.let { openLink(it) }
     }
 
-    // Deep links (spot://workout/ID, spot://workout/new, spot://prs, spot://log). Anything else is ignored.
+    // Deep links (spot://workout/ID, spot://workout/new, spot://prs, spot://celebrate, spot://log). Anything else is ignored.
     fun openLink(app: AppState) {
         val uri = pendingLink ?: return
         pendingLink = null
@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
         val seg = uri.pathSegments
         when (host) {
             "prs" -> if (seg.isEmpty()) app.tab(Route.Prs)
+            "celebrate" -> if (seg.isEmpty()) app.tab(Route.Celebrate)
             "log" -> if (seg.isEmpty()) app.tab(Route.Log)
             "timer" -> if (seg.isEmpty()) app.tab(Route.Timer)
             "workout" -> {
@@ -142,6 +143,7 @@ fun RouteHost(r: Route) {
     when (r) {
         Route.Home -> HomeScreen()
         Route.Prs -> PrsScreen()
+        Route.Celebrate -> CelebrateScreen()
         Route.Timer -> TimerScreen()
         Route.Log -> LogScreen()
         Route.Insights -> InsightsScreen()

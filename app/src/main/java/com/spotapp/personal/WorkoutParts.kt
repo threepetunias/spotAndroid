@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,7 +54,7 @@ fun DashedAdd(label: String, description: String = label, onClick: () -> Unit, h
 
 // The rows of sets (or rounds) for one exercise: tap a row to edit it, Add set to add one.
 @Composable
-fun SetList(sets: List<SetRow>, curSetId: Long?, ex: Exercise, onSelect: (Long) -> Unit, onAdd: () -> Unit) {
+fun SetList(sets: List<SetRow>, curSetId: Long?, ex: Exercise, bands: List<Band>, onSelect: (Long) -> Unit, onAdd: () -> Unit, onAddPair: () -> Unit) {
     val c = colors()
     val word = rowWord(ex.tracks)
     val wordCap = word.replaceFirstChar { it.uppercase() }
@@ -61,18 +62,23 @@ fun SetList(sets: List<SetRow>, curSetId: Long?, ex: Exercise, onSelect: (Long) 
         sets.forEachIndexed { i, s ->
             val isCur = curSetId == s.id
             val line = setLine(s.nums, ex.tracks, ex.otherLabel, ex.unit)
+            val band = if (ex.equipment == "resistance_band") bands.firstOrNull { it.id == s.nums.bandId } else null
+            val bandText = if (band != null) bandLabel(band.name, band.weight, ex.unit) else ""
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp)).background(c.card)
                     .border(2.dp, if (isCur) c.nowEdge else c.card, RoundedCornerShape(16.dp))
                     .clickable(role = Role.Button, onClickLabel = "Edit $word ${i + 1}") { onSelect(s.id) }
-                    .semantics { contentDescription = "$wordCap ${i + 1}, $line, ${if (s.done) "done" else if (isCur) "editing now" else "not yet done"}. Tap to edit." }
+                    .semantics { contentDescription = "$wordCap ${i + 1}, $line${if (bandText.isNotEmpty()) ", band $bandText" else ""}, ${if (s.done) "done" else if (isCur) "editing now" else "not yet done"}. Tap to edit." }
                     .padding(start = 8.dp, end = 14.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Box(Modifier.size(32.dp).clip(CircleShape).background(if (isCur) c.nowFill else c.chip), contentAlignment = Alignment.Center) {
                     Text("${i + 1}", color = if (isCur) c.onNowFill else c.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
-                Text(line, Modifier.weight(1f), color = c.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Column(Modifier.weight(1f)) {
+                    Text(line, color = c.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    if (bandText.isNotEmpty()) Text("Band: $bandText", color = c.muted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
                 if (s.done) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         SpotIcon("check", c.ok, 20.dp)
@@ -84,6 +90,31 @@ fun SetList(sets: List<SetRow>, curSetId: Long?, ex: Exercise, onSelect: (Long) 
             }
         }
         DashedAdd("Add $word", "Add a $word", onAdd)
+        if (ex.sides) DashedAdd("Add L and R", "Add a left $word and a right $word", onAddPair)
+    }
+}
+
+// The two extras for the set being edited: Left or Right (when the exercise has it turned on) and which band (for a resistance band exercise).
+@Composable
+fun SetExtras(set: SetRow, ex: Exercise, bands: List<Band>, onSide: (String) -> Unit, onBand: (Long?) -> Unit, onSetUpBands: () -> Unit) {
+    val c = colors()
+    val showBands = ex.equipment == "resistance_band"
+    if (!ex.sides && !showBands) return
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (ex.sides) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Caption("Side")
+            ChipRows { for (s in listOf("L", "R", "")) Chip(SIDE_LABELS[s] ?: s, set.nums.side == s, { onSide(s) }) }
+        }
+        if (showBands) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Caption("Band")
+            if (bands.isEmpty()) {
+                Box(Modifier.heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onSetUpBands), contentAlignment = Alignment.CenterStart) {
+                    Text("Set up your bands in Settings", color = c.accentText, fontSize = 16.sp, fontWeight = FontWeight.Bold, textDecoration = TextDecoration.Underline)
+                }
+            } else {
+                ChipRows { for (b in bands) Chip(bandLabel(b.name, b.weight, ex.unit), set.nums.bandId == b.id, { onBand(if (set.nums.bandId == b.id) null else b.id) }) }
+            }
+        }
     }
 }
 

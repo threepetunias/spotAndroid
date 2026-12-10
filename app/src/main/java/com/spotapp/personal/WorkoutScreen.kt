@@ -73,6 +73,7 @@ fun WorkoutScreen(wid: Long) {
         if (item == null) emptyList<Session>() else pastSessions(item.exercise.id, item.id)
     }
     val past = (pastState as? Load.Ready)?.value ?: emptyList()
+    val bands = (load("bands") { listBands() } as? Load.Ready)?.value ?: emptyList()
 
     fun openItem(i: Int) {
         if (i < 0 || i >= items.size) return
@@ -273,9 +274,17 @@ fun WorkoutScreen(wid: Long) {
                     }
                 }
             }
-            SetList(sets, curSet?.id, ex, { sel = it }) { app.write({ addSet(item.id) }) { sel = it } }
+            SetList(sets, curSet?.id, ex, bands, { sel = it }, { app.write({ addSet(item.id) }) { sel = it } }, { app.write({ addSidePair(item.id) }) { sel = it } })
+            if (ex.equipment == "practice") PracticePanel(item.id)
             if (curSet != null) {
                 SetEditor(curSet, fields, ::bump) { f, n -> val id = curSet.id; app.write({ updateSetNumber(id, f.key, n) }) }
+                val setId = curSet.id
+                SetExtras(
+                    curSet, ex, bands,
+                    { side -> app.write({ setSetSide(setId, side) }) },
+                    { bandId -> app.write({ setSetBand(setId, bandId) }) },
+                    { app.go(Route.Page("bands", null)) },
+                )
             }
             if (showPlaces) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -23,7 +23,7 @@ fun summarize(sets: List<SetLite>, unit: String = ""): String {
 // A whole session in one line, whatever the exercise writes down.
 fun describeSets(sets: List<SetLite>, tracks: List<String>, otherLabel: String, unit: String): String {
     if (sets.isEmpty()) return "No sets"
-    if ("weight" in tracks && "reps" in tracks && tracks.size == 2) return summarize(sets, unit)
+    if ("weight" in tracks && "reps" in tracks && tracks.size == 2 && sets.none { it.nums.side == "L" || it.nums.side == "R" }) return summarize(sets, unit)
     return sets.joinToString(" · ") { setLine(it.nums, tracks, otherLabel, unit) }
 }
 

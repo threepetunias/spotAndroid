@@ -62,6 +62,14 @@ private fun n2(v: Double): String = if (v == Math.floor(v) && Math.abs(v) < 1e9)
 
 // "60 lb × 10" for weight and reps; otherwise the written-down things in a short line, such as "30 min · 2.5 mi · level 6".
 fun setLine(s: SetNums, tracks: List<String>, otherLabel: String, unit: String): String {
+    val base = setNumbersLine(s, tracks, otherLabel, unit)
+    return if (s.side == "L") "$base · Left" else if (s.side == "R") "$base · Right" else base
+}
+
+// A band as shown on a set: its name, and its weight when it has one ("Red · 15 lb").
+fun bandLabel(name: String, weight: Double, unit: String): String = if (weight > 0) "$name · ${n2(weight)} $unit" else name
+
+private fun setNumbersLine(s: SetNums, tracks: List<String>, otherLabel: String, unit: String): String {
     if ("weight" in tracks && "reps" in tracks && tracks.size == 2) return "${n2(s.weight)} $unit × ${s.reps}"
     val parts = ArrayList<String>()
     if ("weight" in tracks) parts.add("${n2(s.weight)} $unit")

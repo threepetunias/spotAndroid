@@ -35,6 +35,16 @@ fun mut(m: MutableMap<String, Any?>, key: String, f: (MutableMap<String, Any?>) 
     f(rows[0]); m[key] = rows; return m
 }
 
+// A version 7 file: the version 5 file with everything that came in with versions 6 and 7.
+fun v7(): MutableMap<String, Any?> {
+    val m = v5()
+    m["version"] = 7L
+    mut(m, "exercises") { it["start_mode"] = ""; it["tracks"] = ""; it["other_label"] = ""; it["sides"] = 1L }
+    mut(m, "sets") { it["intensity"] = 0.0; it["incline"] = 0.0; it["minutes"] = 0.0; it["distance"] = 0.0; it["other"] = 0.0; it["side"] = "L"; it["band_id"] = 1L }
+    m["bands"] = listOf(linkedMapOf("id" to 1L, "name" to "Red", "color" to "#B35C6B", "weight" to 15.0))
+    return m
+}
+
 fun main() {
     // ---- validate
     eq("trim", cleanText("  hi ", "X", 1, 5), "hi")
@@ -295,6 +305,112 @@ fun main() {
     eq("round wording", progressInfo(bike)?.setText, "Round 2 of 2")
     val curl = WorkoutLike(1, "t", false, "g", listOf(WorkoutLikeItem("todo", "Curl", listOf(false))))
     eq("set wording", progressInfo(curl)?.setText, "Set 1 of 1")
+
+    // ---- bands and left and right (update 16)
+    val sL = SetNums(weight = 20.0, reps = 10, side = "L", bandId = 3L); val sR = SetNums(weight = 20.0, reps = 10, side = "R", bandId = 3L)
+    eq("set line left", setLine(sL, listOf("weight", "reps"), "", "lb"), "20 lb × 10 · Left")
+    eq("set line right", setLine(sR, listOf("weight", "reps"), "", "lb"), "20 lb × 10 · Right")
+    eq("set line no side", setLine(s60, listOf("weight", "reps"), "", "lb"), "60 lb × 10")
+    eq("band label with weight", bandLabel("Red", 15.0, "lb"), "Red · 15 lb"); eq("band label without weight", bandLabel("Red short", 0.0, "lb"), "Red short")
+    eq("plan keeps side and band", planSets("last", listOf(sL, sR), 4, true), listOf(sL, sR))
+    eq("blank set has no side", BLANK_SET.side, ""); eq("blank set has no band", BLANK_SET.bandId, null)
+    eq("describeSets lists sides", describeSets(listOf(SetLite(20.0, 10, sL), SetLite(20.0, 9, sR.copy(reps = 9))), listOf("weight", "reps"), "", "lb"), "20 lb × 10 · Left · 20 lb × 9 · Right")
+    eq("describeSets without sides is the short form", describeSets(listOf(SetLite(60.0, 10), SetLite(60.0, 8)), listOf("weight", "reps"), "", "lb"), "60 × 10, 8 lb")
+    eq("band exercise starts as reps", defaultTracks("resistance_band"), listOf("reps")); eq("band exercise has no places", needsPlace("resistance_band"), false)
+    eq("body weight can choose", hasTrackChoice("body_weight"), true); eq("body weight default", exerciseTracks("body_weight", ""), listOf("weight", "reps"))
+    eq("body weight keeps a choice", exerciseTracks("body_weight", "reps,time"), listOf("reps", "time"))
+    eq("sides equipment", listOf("body_weight", "free_weights", "machine", "other").all { hasSides(it) }, true)
+    eq("no sides for cardio, cable or a band", listOf("cardio", "cardio_open", "cable", "resistance_band", "").none { hasSides(it) }, true)
+    val b7 = parse(v7())
+    eq("v7 reads sides", b7.exercises[0].sides, 1); eq("v7 reads bands", b7.bands.map { it.name }, listOf("Red"))
+    eq("v7 reads a set side and band", b7.sets[0].nums.side to b7.sets[0].nums.bandId, "L" to 1L)
+    val b5 = parse(v5())
+    eq("v5 file has no bands", b5.bands.size, 0); eq("v5 file has no sides", b5.exercises[0].sides, 0); eq("v5 set has no side", b5.sets[0].nums.side, "")
+    rejects("v7: bad side") { parse(mut(v7(), "sets") { it["side"] = "Z" }) }
+    rejects("v7: band that is not there") { parse(mut(v7(), "sets") { it["band_id"] = 9L }) }
+    rejects("v7: sides on equipment without it") { parse(mut(v7(), "exercises") { it["equipment"] = "cardio_open"; it["movement"] = ""; it["sides"] = 1L }) }
+    rejects("v7: sides not 0 or 1") { parse(mut(v7(), "exercises") { it["sides"] = 2L }) }
+    rejects("v7: two bands, same name") { parse(v7().also { it["bands"] = listOf(linkedMapOf("id" to 1L, "name" to "Red", "color" to "", "weight" to 0.0), linkedMapOf("id" to 2L, "name" to "RED", "color" to "", "weight" to 0.0)) }) }
+    rejects("v7: band weight huge") { parse(mut(v7(), "bands") { it["weight"] = 99999.0 }) }
+    rejects("v7: bad band color") { parse(mut(v7(), "bands") { it["color"] = "#123456" }) }
+    rejects("v7: bands missing") { parse(v7().also { it.remove("bands") }) }
+    rejects("version 9") { parse(v7().also { it["version"] = 9L }) }
+
+    // ---- update 16, part 2: version 8 files, goals, asanas, classes, flows, What's new ----
+    fun v8(): MutableMap<String, Any?> {
+        val m = v7()
+        m["version"] = 8L
+        m["exercises"] = listOf(
+            linkedMapOf("id" to 1L, "name" to "Bench", "icon" to "", "equipment" to "machine", "movement" to "push", "cues" to "", "archived" to 0L, "link" to "", "start_mode" to "", "tracks" to "", "other_label" to "", "sides" to 1L),
+            linkedMapOf("id" to 2L, "name" to "Yoga", "icon" to "yoga", "equipment" to "practice", "movement" to "", "cues" to "", "archived" to 0L, "link" to "", "start_mode" to "", "tracks" to "", "other_label" to "", "sides" to 0L),
+        )
+        m["workout_exercises"] = (m["workout_exercises"] as List<*>) + listOf(linkedMapOf("id" to 2L, "workout_id" to 1L, "exercise_id" to 2L, "position" to 1L, "status" to "done", "note" to "", "location_id" to null))
+        m["goals"] = listOf(linkedMapOf("id" to 1L, "kind" to "workouts", "period" to "year", "target" to 100L))
+        m["classes"] = listOf(linkedMapOf("id" to 1L, "name" to "Tuesday Vinyasa"))
+        m["asanas"] = listOf(linkedMapOf("id" to 1L, "name" to "Hamstring stretch", "grp" to "Mine", "sides" to 1L))
+        m["asana_hidden"] = listOf(linkedMapOf("name" to "Corpse Pose"))
+        m["flows"] = listOf(linkedMapOf("id" to 1L, "name" to "Sun Flow"))
+        m["flow_items"] = listOf(linkedMapOf("flow_id" to 1L, "position" to 0L, "name" to "Mountain Pose"), linkedMapOf("flow_id" to 1L, "position" to 1L, "name" to "Hamstring stretch"))
+        m["we_practice"] = listOf(linkedMapOf("we_id" to 2L, "class_id" to 1L, "list_mode" to 1L))
+        m["we_asanas"] = listOf(
+            linkedMapOf("id" to 1L, "we_id" to 2L, "position" to 0L, "name" to "Sun Flow", "sides" to 0L, "flow" to 1L, "members" to "Mountain Pose\nHamstring stretch"),
+            linkedMapOf("id" to 2L, "we_id" to 2L, "position" to 1L, "name" to "Hamstring stretch", "sides" to 1L, "flow" to 0L, "members" to ""),
+        )
+        return m
+    }
+    val b8 = parse(v8())
+    eq("v8 reads goals", b8.goals.map { it.target }, listOf(100L)); eq("v8 reads classes", b8.classes.map { it.name }, listOf("Tuesday Vinyasa"))
+    eq("v8 reads own asanas", b8.asanas.map { it.name to it.sides }, listOf("Hamstring stretch" to 1)); eq("v8 reads hidden", b8.hidden, listOf("Corpse Pose"))
+    eq("v8 reads flows", b8.flows.size to b8.flowItems.size, 1 to 2); eq("v8 reads practice", b8.practice.map { it.classId to it.listMode }, listOf(1L to 1))
+    eq("v8 reads session asanas", b8.weAsanas.map { it.flow }, listOf(1, 0)); eq("v8 flow members kept", b8.weAsanas[0].members, "Mountain Pose\nHamstring stretch")
+    eq("v7 file has no goals or asanas", parse(v7()).let { listOf(it.goals.size, it.classes.size, it.asanas.size, it.flows.size, it.weAsanas.size) }, listOf(0, 0, 0, 0, 0))
+    rejects("v8: bad goal kind") { parse(mut(v8(), "goals") { it["kind"] = "steps" }) }
+    rejects("v8: bad goal period") { parse(mut(v8(), "goals") { it["period"] = "day" }) }
+    rejects("v8: goal target 0") { parse(mut(v8(), "goals") { it["target"] = 0L }) }
+    rejects("v8: goal target huge") { parse(mut(v8(), "goals") { it["target"] = 99999999L }) }
+    rejects("v8: two classes, same name") { parse(v8().also { it["classes"] = listOf(linkedMapOf("id" to 1L, "name" to "A"), linkedMapOf("id" to 2L, "name" to "a")) }) }
+    rejects("v8: two flows, same name") { parse(v8().also { it["flows"] = listOf(linkedMapOf("id" to 1L, "name" to "A"), linkedMapOf("id" to 2L, "name" to "a")) }) }
+    rejects("v8: two asanas, same name") { parse(v8().also { it["asanas"] = listOf(linkedMapOf("id" to 1L, "name" to "A", "grp" to "Mine", "sides" to 0L), linkedMapOf("id" to 2L, "name" to "a", "grp" to "Mine", "sides" to 0L)) }) }
+    rejects("v8: bad asana group") { parse(mut(v8(), "asanas") { it["grp"] = "Nope" }) }
+    rejects("v8: asana sides 2") { parse(mut(v8(), "asanas") { it["sides"] = 2L }) }
+    rejects("v8: flow item for a missing flow") { parse(mut(v8(), "flow_items") { it["flow_id"] = 9L }) }
+    rejects("v8: practice for a missing item") { parse(mut(v8(), "we_practice") { it["we_id"] = 9L }) }
+    rejects("v8: practice with a missing class") { parse(mut(v8(), "we_practice") { it["class_id"] = 9L }) }
+    rejects("v8: session asana for a missing item") { parse(mut(v8(), "we_asanas") { it["we_id"] = 9L }) }
+    rejects("v8: session asana flow 2") { parse(mut(v8(), "we_asanas") { it["flow"] = 2L }) }
+    rejects("v8: goals missing") { parse(v8().also { it.remove("goals") }) }
+    rejects("v8: we_asanas missing") { parse(v8().also { it.remove("we_asanas") }) }
+    rejects("v8: practice listed twice") { parse(v8().also { it["we_practice"] = (it["we_practice"] as List<*>) + (it["we_practice"] as List<*>) }) }
+    eq("seenUpdate is not restored", parse(v8().also { (it["settings"] as MutableMap<String, Any?>)["seenUpdate"] = "3" }).settings.containsKey("seenUpdate"), false)
+    eq("backup version is 8", BACKUP_VERSION, 8)
+
+    // practice equipment
+    eq("practice logs time", defaultTracks("practice"), listOf("time")); eq("practice has no places", needsPlace("practice"), false)
+    eq("practice has no track choice", hasTrackChoice("practice"), false); eq("practice has no sides", hasSides("practice"), false)
+    eq("practice exercise tracks", exerciseTracks("practice", "reps"), listOf("time"))
+    rejects("v8: tracks on practice") { parse(mut(v8(), "exercises") { it["tracks"] = "time" }.also { m -> (m["exercises"] as List<MutableMap<String, Any?>>)[1]["tracks"] = "time"; (m["exercises"] as List<MutableMap<String, Any?>>)[0]["tracks"] = "" }) }
+
+    // asana list
+    eq("asana names are unique", BUILT_IN_ASANAS.map { it.name.lowercase() }.toSet().size, BUILT_IN_ASANAS.size)
+    check("plenty of built-in asanas", BUILT_IN_ASANAS.size >= 180)
+    check("every asana group is known", BUILT_IN_ASANAS.all { it.group in ASANA_GROUPS })
+
+    // goals and the jar
+    val gY = Goal(1, "workouts", "year", 100); val gW = Goal(2, "workouts", "week", 2); val gM = Goal(3, "minutes", "month", 300)
+    eq("goal title year", goalTitle(gY), "100 workouts this year"); eq("goal title week", goalTitle(gW), "2 workouts a week")
+    eq("goal title minutes", goalTitle(gM), "300 minutes a month"); eq("goal title one", goalTitle(Goal(4, "workouts", "week", 1)), "1 workout a week")
+    eq("week goal has no pace line", paceLine(GoalProgress(gW, 1, "2026-12-07", "2026-12-13", 0), "2026-12-09"), "")
+    eq("done year goal", paceLine(GoalProgress(gY, 100, "2026-01-01", "2026-12-31", 0), "2026-12-09"), "Done. Well done!")
+    eq("no coins yet", paceLine(GoalProgress(gY, 0, "2026-01-01", "2026-12-31", 0), "2026-12-09"), "100 to go.")
+    eq("on pace", paceLine(GoalProgress(gY, 50, "2026-01-01", "2026-12-31", 0), "2026-07-01"), "50 to go. On pace to reach it in December.")
+    eq("pace carries over", paceLine(GoalProgress(gY, 5, "2026-01-01", "2026-12-31", 0), "2026-12-01"), "95 to go. At this pace it carries into next year.")
+
+    // What's new
+    eq("current update is the newest", CURRENT_UPDATE, WHATS_NEW_UPDATES.maxOf { it.n })
+    eq("new install sees every update", unseenUpdates(0).size, WHATS_NEW_UPDATES.size); eq("seen update 15 sees only 16", unseenUpdates(15).map { it.n }, listOf(16))
+    eq("seen current sees none", unseenUpdates(CURRENT_UPDATE).size, 0); eq("parse seen", listOf(parseSeen("16"), parseSeen("x"), parseSeen(""), parseSeen("1234")), listOf(16, 0, 0, 0))
+    check("every update has items", WHATS_NEW_UPDATES.all { it.items.isNotEmpty() && it.items.all { i -> i.title.isNotEmpty() && i.text.isNotEmpty() } })
+    check("update numbers go down by one", WHATS_NEW_UPDATES.zipWithNext().all { (a, b) -> a.n == b.n + 1 })
 
     println("passed=$passed failed=$failed")
     if (failed > 0) System.exit(1)

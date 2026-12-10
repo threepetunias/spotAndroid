@@ -2,13 +2,13 @@ package com.spotapp.personal
 
 // Types, limits and settings shared by the data layer and the screens. Matches the iPhone app so a backup moves between phones.
 
-val EQUIPMENT = listOf("", "body_weight", "machine", "free_weights", "cable", "cardio", "cardio_open", "other")
+val EQUIPMENT = listOf("", "body_weight", "machine", "free_weights", "cable", "cardio", "cardio_open", "resistance_band", "practice", "other")
 val EQUIPMENT_LABELS = mapOf(
     "" to "Not set", "body_weight" to "Body weight", "machine" to "Machine", "free_weights" to "Free weights",
-    "cable" to "Cable", "cardio" to "Cardio machine", "cardio_open" to "Cardio", "other" to "Other",
+    "cable" to "Cable", "cardio" to "Cardio machine", "cardio_open" to "Cardio", "resistance_band" to "Resistance band", "practice" to "Yoga, Pilates or stretching", "other" to "Other",
 )
-// Equipment that is found in a particular place. Body weight and "not set" have no places.
-fun needsPlace(e: String): Boolean = e != "" && e != "body_weight"
+// Equipment that is found in a particular place. Body weight, a resistance band (it goes with you) and "not set" have no places.
+fun needsPlace(e: String): Boolean = e != "" && e != "body_weight" && e != "resistance_band" && e != "practice"
 
 // What can be written down for each set (or round) of an exercise. "reps" is shown as "Sets and reps".
 val TRACKS = listOf("weight", "reps", "intensity", "incline", "time", "distance", "other")
@@ -17,9 +17,16 @@ val TRACK_LABELS = mapOf(
     "time" to "Time", "distance" to "Distance", "other" to "Other",
 )
 // Kinds of equipment where the person chooses what to write down. Everything else is weight and sets and reps.
-val TRACK_CHOICE_EQUIPMENT = listOf("cardio", "cardio_open", "other")
+val TRACK_CHOICE_EQUIPMENT = listOf("cardio", "cardio_open", "body_weight", "resistance_band", "other")
 fun hasTrackChoice(e: String): Boolean = e in TRACK_CHOICE_EQUIPMENT
-fun defaultTracks(equipment: String): List<String> = if (equipment == "cardio" || equipment == "cardio_open") listOf("time", "distance") else listOf("weight", "reps")
+fun defaultTracks(equipment: String): List<String> =
+    if (equipment == "cardio" || equipment == "cardio_open") listOf("time", "distance") else if (equipment == "resistance_band") listOf("reps") else if (equipment == "practice") listOf("time") else listOf("weight", "reps")
+
+// Left and right: kinds of equipment where a set can be tagged L or R (turned on per exercise).
+val SIDES_EQUIPMENT = listOf("body_weight", "free_weights", "machine", "other")
+fun hasSides(e: String): Boolean = e in SIDES_EQUIPMENT
+val SIDES = listOf("", "L", "R")
+val SIDE_LABELS = mapOf("" to "Both", "L" to "Left", "R" to "Right")
 // A saved list such as "time,distance" as a clean list in the app's own order. Unknown words are dropped.
 fun parseTracks(text: String): List<String> {
     val picked = text.split(",").filter { it in TRACKS }.toSet()
@@ -27,7 +34,7 @@ fun parseTracks(text: String): List<String> {
 }
 // What an exercise writes down: the saved choice (only for equipment that has a choice) or the default for its equipment.
 fun exerciseTracks(equipment: String, saved: String): List<String> {
-    if (!hasTrackChoice(equipment)) return listOf("weight", "reps")
+    if (!hasTrackChoice(equipment)) return defaultTracks(equipment)
     val list = parseTracks(saved)
     return if (list.isEmpty()) defaultTracks(equipment) else list
 }
@@ -54,13 +61,16 @@ val PLACE_ICON_LABELS = mapOf(
     "climbing_wall" to "Climbing wall", "yoga_studio" to "Yoga studio", "trail" to "Trail", "court" to "Court or field",
 )
 
+// The colors offered for a resistance band.
+val BAND_COLORS = listOf("#B35C6B", "#C4694A", "#C2A15A", "#6FA06A", "#4F8A7B", "#4A7FA6", "#7C6BA6", "#3C3C3C", "#9A9A9A")
+
 data class ExMachine(val locationId: Long, val locationName: String, val machine: String)
 
 data class Exercise(
     val id: Long, val name: String, val icon: String, val equipment: String, val movement: String,
     val machine: String, val gym: String, val unit: String, val step: Double, val cues: List<String>,
     val archived: Boolean, val machines: List<ExMachine>, val link: String, val bodyParts: List<String>, val exTagIds: List<Long>,
-    val tracks: List<String> = listOf("weight", "reps"), val startMode: String = "", val otherLabel: String = "",
+    val tracks: List<String> = listOf("weight", "reps"), val startMode: String = "", val otherLabel: String = "", val sides: Boolean = false,
 )
 data class ExTag(val id: Long, val name: String)
 data class Location(val id: Long, val name: String, val icon: String, val color: String)
@@ -72,7 +82,22 @@ data class TagLink(val tagId: Long, val name: String, val kind: String, val seve
 data class SetNums(
     val weight: Double = 0.0, val reps: Int = 0, val intensity: Double = 0.0, val incline: Double = 0.0,
     val minutes: Double = 0.0, val distance: Double = 0.0, val other: Double = 0.0,
+    // Which side ("", "L" or "R") and which resistance band (null for none) the set was done with. They travel with the numbers when sets are copied.
+    val side: String = "", val bandId: Long? = null,
 )
+// A resistance band the person owns: a name, a color and/or a weight (0 means no weight given).
+data class Band(val id: Long, val name: String, val color: String, val weight: Double)
+
+// Goals on the Celebrate tab: count finished workouts or minutes in a week, a month or a year.
+val GOAL_KINDS = listOf("workouts", "minutes")
+val GOAL_PERIODS = listOf("week", "month", "year")
+data class Goal(val id: Long, val kind: String, val period: String, val target: Long)
+// Yoga, Pilates and stretching: your own asanas, saved flows and classes (the built-in asanas are in AsanaList.kt).
+data class Asana(val id: Long, val name: String, val group: String, val sides: Boolean)
+data class Flow(val id: Long, val name: String, val items: List<String>)
+data class PracticeClass(val id: Long, val name: String)
+data class WeAsana(val id: Long, val position: Int, val name: String, val sides: Boolean, val flow: Boolean, val members: List<String>)
+data class Practice(val classId: Long?, val listMode: Boolean, val asanas: List<WeAsana>)
 data class SetLite(val weight: Double, val reps: Int, val nums: SetNums = SetNums(weight = weight, reps = reps))
 data class SetRow(val id: Long, val position: Int, val weight: Double, val reps: Int, val done: Boolean, val nums: SetNums = SetNums(weight = weight, reps = reps))
 data class WeFull(
@@ -118,6 +143,19 @@ object Limits {
     const val MAX_DISTANCE = 1000.0
     const val MAX_OTHER = 100000.0
     const val OTHER_LABEL = 20
+    const val BAND = 30
+    const val MAX_BANDS = 40
+    const val MAX_BAND_WEIGHT = 500.0
+    const val ASANA = 40
+    const val FLOW = 40
+    const val CLASS_NAME = 40
+    const val MAX_ASANAS = 300
+    const val MAX_FLOWS = 60
+    const val MAX_CLASSES = 40
+    const val MAX_FLOW_ITEMS = 60
+    const val MAX_WE_ASANAS = 80
+    const val MAX_GOALS = 12
+    const val MAX_GOAL_TARGET = 100000L
     const val LOCATION = 40
     const val TYPE_NAME = 30
     const val ICON = 40
@@ -142,7 +180,7 @@ val SETTING_KEYS: List<String> = listOf(
     "ppMachine", "ppFree", "ppCable", "ppBody", "ppCardio", "ppOther", "colorByBody",
 ) + BP_COLOR_KEYS + listOf(
     "recStyle", "recPeriod", "recColorBy", "widgetOrder", "wToday", "wGarden", "wBalance", "wWeek", "wFun",
-    "sToday", "sGarden", "sBalance", "sWeek", "sFun", "pGarden", "pBalance", "pFun", "lockCard",
+    "sToday", "sGarden", "sBalance", "sWeek", "sFun", "pGarden", "pBalance", "pFun", "lockCard", "seenUpdate",
 )
 
 private val ON_OFF = listOf("on", "off")
@@ -175,13 +213,16 @@ val SETTING_VALUES: Map<String, List<String>> = mapOf(
     "sFun" to listOf("comparison", "number", "pile"),
     "pGarden" to PERIODS3, "pBalance" to PERIODS3, "pFun" to PERIODS3,
     "lockCard" to ON_OFF,
+    "seenUpdate" to emptyList(), // the newest What's new update number the person has seen (digits)
 )
 
 private val HEX = Regex("^#[0-9A-Fa-f]{6}$")
+private val SEEN_UPDATE = Regex("^[0-9]{1,3}$")
 
 fun validSettingValue(key: String, v: Any?): Boolean {
     if (v !is String || key !in SETTING_KEYS) return false
     if (key in BP_COLOR_KEYS) return HEX.matches(v)
+    if (key == "seenUpdate") return SEEN_UPDATE.matches(v)
     if (key == "widgetOrder") {
         val parts = v.split(",")
         return parts.size == HOME_WIDGETS.size && parts.toSet().size == parts.size && parts.all { it in HOME_WIDGETS }
@@ -204,7 +245,7 @@ val SETTING_DEFAULTS: Map<String, String> = mapOf(
     "widgetOrder" to "today,garden,balance,week,fun", "wToday" to "on", "wGarden" to "on", "wBalance" to "on", "wWeek" to "on", "wFun" to "off",
     "sToday" to "button", "sGarden" to "garden", "sBalance" to "seesaw", "sWeek" to "strip", "sFun" to "comparison",
     "pGarden" to "week", "pBalance" to "month", "pFun" to "month",
-    "lockCard" to "on",
+    "lockCard" to "on", "seenUpdate" to "0",
 )
 
 // Which setting turns push/pull on for each kind of equipment.

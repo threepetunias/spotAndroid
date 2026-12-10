@@ -83,6 +83,7 @@ class Store(val q: Q) {
     private class ExRow(
         val id: Long, val name: String, val icon: String, val equipment: String, val movement: String,
         val cues: String, val archived: Boolean, val link: String, val startMode: String, val tracks: String, val otherLabel: String,
+        val sides: Boolean,
     )
 
     private fun mapExercises(rows: List<ExRow>, locationId: Long?): List<Exercise> = mapExercisesAt(rows.map { it to locationId })
@@ -118,6 +119,7 @@ class Store(val q: Q) {
                 tracks = exerciseTracks(r.equipment, r.tracks),
                 startMode = if (r.startMode in START_MODES) r.startMode else "",
                 otherLabel = r.otherLabel,
+                sides = r.sides && hasSides(r.equipment),
             )
         }
     }
@@ -131,9 +133,9 @@ class Store(val q: Q) {
         return pairs.map { (id, _) -> if (byId.containsKey(id)) made.next() else null }
     }
 
-    private val exCols = "id, name, icon, equipment, movement, cues, archived, link, start_mode, tracks, other_label"
+    private val exCols = "id, name, icon, equipment, movement, cues, archived, link, start_mode, tracks, other_label, sides"
     private fun exRow(c: android.database.Cursor) =
-        ExRow(c.long(0), c.str(1), c.str(2), c.str(3), c.str(4), c.str(5), c.getInt(6) == 1, c.str(7), c.str(8), c.str(9), c.str(10))
+        ExRow(c.long(0), c.str(1), c.str(2), c.str(3), c.str(4), c.str(5), c.getInt(6) == 1, c.str(7), c.str(8), c.str(9), c.str(10), c.getInt(11) == 1)
 
     fun listExercises(includeArchived: Boolean = false): List<Exercise> {
         val rows = q.map(
@@ -151,13 +153,13 @@ class Store(val q: Q) {
     class ExerciseInput(
         val id: Long?, val name: String, val icon: String, val equipment: String, val movement: String,
         val machines: List<Pair<Long, String>>, val cues: List<String>, val link: String, val bodyParts: List<String>, val exTagIds: List<Long>,
-        val tracks: List<String> = emptyList(), val startMode: String = "", val otherLabel: String = "",
+        val tracks: List<String> = emptyList(), val startMode: String = "", val otherLabel: String = "", val sides: Boolean = false,
     )
 
     class CheckedExercise(
         val name: String, val icon: String, val equipment: String, val movement: String, val machines: List<Pair<Long, String>>,
         val cues: List<String>, val link: String, val bodyParts: List<String>, val exTagIds: List<Long>,
-        val tracks: String, val startMode: String, val otherLabel: String,
+        val tracks: String, val startMode: String, val otherLabel: String, val sides: Int,
     )
 
     fun checkExerciseInput(input: ExerciseInput): CheckedExercise {
@@ -182,7 +184,9 @@ class Store(val q: Q) {
         val tracks = if (hasTrackChoice(equipment)) TRACKS.filter { it in picked }.joinToString(",") else ""
         val startMode = cleanOneOf(input.startMode, "Starting sets", START_MODES)
         val otherLabel = cleanOptionalText(input.otherLabel, "Name for Other", Limits.OTHER_LABEL)
-        return CheckedExercise(name, icon, equipment, movement, machines, cues, link, bodyParts, tagIds, tracks, startMode, otherLabel)
+        // Left and right only goes with the kinds of equipment that have it.
+        val sides = if (hasSides(equipment) && input.sides) 1 else 0
+        return CheckedExercise(name, icon, equipment, movement, machines, cues, link, bodyParts, tagIds, tracks, startMode, otherLabel, sides)
     }
 
     fun saveExercise(input: ExerciseInput): Long {
@@ -194,13 +198,13 @@ class Store(val q: Q) {
             if (input.id != null) {
                 id = cleanInt(input.id, "Exercise", 1, 1_000_000_000)
                 q.exec(
-                    "UPDATE exercises SET name = ?, icon = ?, equipment = ?, movement = ?, cues = ?, link = ?, start_mode = ?, tracks = ?, other_label = ? WHERE id = ?",
-                    v.name, v.icon, v.equipment, v.movement, cues, v.link, v.startMode, v.tracks, v.otherLabel, id,
+                    "UPDATE exercises SET name = ?, icon = ?, equipment = ?, movement = ?, cues = ?, link = ?, start_mode = ?, tracks = ?, other_label = ?, sides = ? WHERE id = ?",
+                    v.name, v.icon, v.equipment, v.movement, cues, v.link, v.startMode, v.tracks, v.otherLabel, v.sides, id,
                 )
             } else {
                 id = q.insert(
-                    "INSERT INTO exercises (name, icon, equipment, movement, cues, link, start_mode, tracks, other_label) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    v.name, v.icon, v.equipment, v.movement, cues, v.link, v.startMode, v.tracks, v.otherLabel,
+                    "INSERT INTO exercises (name, icon, equipment, movement, cues, link, start_mode, tracks, other_label, sides) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    v.name, v.icon, v.equipment, v.movement, cues, v.link, v.startMode, v.tracks, v.otherLabel, v.sides,
                 )
             }
             q.exec("DELETE FROM exercise_locations WHERE exercise_id = ?", id)

@@ -2,16 +2,24 @@ package com.spotapp.personal
 
 // Reads and checks a backup file. Nothing here touches the database: the whole file is checked first,
 // and the store writes it only when every row passes. Bad input is rejected, never repaired.
-// Backup versions 1 to 6 are read (the same files the iPhone app makes), version 6 is written.
+// Backup versions 1 to 8 are read (the same files the iPhone app makes), version 8 is written.
 
-const val BACKUP_VERSION = 6
+const val BACKUP_VERSION = 8
 
 class BLocation(val id: Long, val name: String, val icon: String, val color: String)
 class BType(val id: Long, val name: String, val icon: String)
 class BExercise(
     val id: Long, val name: String, val icon: String, var equipment: String, val movement: String,
-    val cues: String, val archived: Int, val link: String, val startMode: String = "", val tracks: String = "", val otherLabel: String = "",
+    val cues: String, val archived: Int, val link: String, val startMode: String = "", val tracks: String = "", val otherLabel: String = "", val sides: Int = 0,
 )
+class BBand(val id: Long, val name: String, val color: String, val weight: Double)
+class BGoal(val id: Long, val kind: String, val period: String, val target: Long)
+class BClass(val id: Long, val name: String)
+class BAsana(val id: Long, val name: String, val group: String, val sides: Int)
+class BFlow(val id: Long, val name: String)
+class BFlowItem(val flowId: Long, val position: Int, val name: String)
+class BPractice(val weId: Long, val classId: Long?, val listMode: Int)
+class BWeAsana(val id: Long, val weId: Long, val position: Int, val name: String, val sides: Int, val flow: Int, val members: String)
 class BExLoc(val exerciseId: Long, val locationId: Long, val machine: String)
 class BWorkout(
     val id: Long, val title: String, val day: String, val done: Int, val note: String, val locationId: Long?, val typeId: Long?,
@@ -30,6 +38,10 @@ class BackupData(
     val locations: List<BLocation>, val types: List<BType>, val exercises: List<BExercise>, val exLocs: List<BExLoc>,
     val workouts: List<BWorkout>, val wes: List<BWe>, val sets: List<BSet>, val tags: List<BTag>, val links: List<BLink>,
     val parts: List<BPart>, val exTags: List<BExTag>, val exExTags: List<BExExTag>, val settings: Map<String, String>,
+    val bands: List<BBand> = emptyList(),
+    val goals: List<BGoal> = emptyList(), val classes: List<BClass> = emptyList(), val asanas: List<BAsana> = emptyList(),
+    val hidden: List<String> = emptyList(), val flows: List<BFlow> = emptyList(), val flowItems: List<BFlowItem> = emptyList(),
+    val practice: List<BPractice> = emptyList(), val weAsanas: List<BWeAsana> = emptyList(),
 )
 
 @Suppress("UNCHECKED_CAST")
@@ -53,12 +65,14 @@ fun parseBackup(text: String): BackupData {
     val o = raw as Map<String, Any?>
     if (o["app"] != "spot") throw InputError("This is not a Spot backup file.")
     val version = (o["version"] as? Long)?.toInt()
-    if (version == null || version < 1 || version > 6) throw InputError("This backup was made by a different version of Spot.")
+    if (version == null || version < 1 || version > 8) throw InputError("This backup was made by a different version of Spot.")
     val old = version == 1
     val pre3 = version <= 2
     val pre4 = version < 4
     val pre5 = version < 5
     val pre6 = version < 6
+    val pre7 = version < 7
+    val pre8 = version < 8
 
     val ex = rows(o["exercises"], "exercises", 5000).map { r ->
         val gym = if (old) cleanOptionalText(r["gym"], "Gym", Limits.GYM) else ""
@@ -77,6 +91,8 @@ fun parseBackup(text: String): BackupData {
                 startMode = if (pre6) "" else cleanOneOf(r["start_mode"] ?: "", "Starting sets", START_MODES),
                 tracks = if (pre6) "" else cleanTracks(r["tracks"]),
                 otherLabel = if (pre6) "" else cleanOptionalText(r["other_label"], "Name for Other", Limits.OTHER_LABEL),
+                // Left and right came in with version 7.
+                sides = if (pre7) 0 else cleanInt(r["sides"], "Left and right", 0, 1).toInt(),
             ),
             gym, machine,
         )
@@ -120,6 +136,32 @@ fun parseBackup(text: String): BackupData {
     }
     for (e in exercises) if (e.equipment == "" && e.movement != "") throw InputError("An exercise has push or pull set without equipment.")
     for (e in exercises) if (e.tracks != "" && !hasTrackChoice(e.equipment)) throw InputError("Backup exercises are not valid.")
+    for (e in exercises) if (e.sides == 1 && !hasSides(e.equipment)) throw InputError("Backup exercises are not valid.")
+    val bands = if (pre7) emptyList() else rows(o["bands"], "bands", 200).map { r ->
+        BBand(id(r["id"], "Band id"), cleanText(r["name"], "Band name", 1, Limits.BAND), cleanBandColor(r["color"]), cleanNum(r["weight"], "Band weight", 0.0, Limits.MAX_BAND_WEIGHT))
+    }
+    val goals = if (pre8) emptyList() else rows(o["goals"], "goals", 100).map { r ->
+        BGoal(id(r["id"], "Goal id"), cleanOneOf(r["kind"], "Goal kind", GOAL_KINDS), cleanOneOf(r["period"], "Goal period", GOAL_PERIODS), cleanInt(r["target"], "Goal target", 1, Limits.MAX_GOAL_TARGET))
+    }
+    val classes = if (pre8) emptyList() else rows(o["classes"], "classes", 500).map { r -> BClass(id(r["id"], "Class id"), cleanText(r["name"], "Class name", 1, Limits.CLASS_NAME)) }
+    val asanas = if (pre8) emptyList() else rows(o["asanas"], "asanas", 2000).map { r ->
+        BAsana(id(r["id"], "Asana id"), cleanText(r["name"], "Asana name", 1, Limits.ASANA), cleanOneOf(r["grp"], "Asana group", ASANA_GROUPS), cleanInt(r["sides"], "Asana sides", 0, 1).toInt())
+    }
+    val hidden = if (pre8) emptyList() else rows(o["asana_hidden"], "hidden asanas", 2000).map { r -> cleanText(r["name"], "Asana name", 1, Limits.ASANA) }
+    val flows = if (pre8) emptyList() else rows(o["flows"], "flows", 500).map { r -> BFlow(id(r["id"], "Flow id"), cleanText(r["name"], "Flow name", 1, Limits.FLOW)) }
+    val flowItems = if (pre8) emptyList() else rows(o["flow_items"], "flow items", 100000).map { r ->
+        BFlowItem(id(r["flow_id"], "Flow"), cleanInt(r["position"], "Position", 0, 100000).toInt(), cleanText(r["name"], "Asana name", 1, Limits.ASANA))
+    }
+    val practice = if (pre8) emptyList() else rows(o["we_practice"], "practice rows", 200000).map { r ->
+        BPractice(id(r["we_id"], "Item"), optId(r["class_id"], "Class"), cleanInt(r["list_mode"], "List mode", 0, 1).toInt())
+    }
+    val weAsanas = if (pre8) emptyList() else rows(o["we_asanas"], "session asanas", 500000).map { r ->
+        BWeAsana(
+            id(r["id"], "Row id"), id(r["we_id"], "Item"), cleanInt(r["position"], "Position", 0, 100000).toInt(), cleanText(r["name"], "Asana name", 1, Limits.ASANA),
+            cleanInt(r["sides"], "Sides", 0, 1).toInt(), cleanInt(r["flow"], "Flow", 0, 1).toInt(),
+            cleanOptionalText(r["members"], "Flow asanas", 60 * (Limits.ASANA + 1), true),
+        )
+    }
     if (pre3) {
         val withPlace = exLocs.map { it.exerciseId }.toSet()
         for (e in exercises) if (e.id in withPlace) e.equipment = "machine"
@@ -148,6 +190,8 @@ fun parseBackup(text: String): BackupData {
             if (pre6) 0.0 else cleanNum(r["minutes"], "Time", 0.0, Limits.MAX_MINUTES),
             if (pre6) 0.0 else cleanNum(r["distance"], "Distance", 0.0, Limits.MAX_DISTANCE),
             if (pre6) 0.0 else cleanNum(r["other"], "Other", 0.0, Limits.MAX_OTHER),
+            if (pre7) "" else cleanOneOf(r["side"], "Side", SIDES),
+            if (pre7) null else optId(r["band_id"], "Band"),
         )
         BSet(
             id(r["id"], "Set id"), id(r["we_id"], "Item"), cleanInt(r["position"], "Position", 0, 100000).toInt(),
@@ -219,7 +263,9 @@ fun parseBackup(text: String): BackupData {
         if (r.typeId != null && r.typeId !in typeIds) bad()
     }
     for (r in we) if (r.workoutId !in wkIds || r.exerciseId !in exIds) bad()
-    for (r in st) if (r.weId !in weIds) bad()
+    val bandIds = bands.map { it.id }.toSet()
+    if (bandIds.size != bands.size || bands.map { it.name.lowercase() }.toSet().size != bands.size) throw InputError("Backup has repeated bands.")
+    for (r in st) if (r.weId !in weIds || (r.nums.bandId?.let { it !in bandIds } == true)) bad()
     for (r in tl) {
         if (r.tagId !in tgIds) bad()
         if (r.workoutId != null && r.workoutId !in wkIds) bad()
@@ -259,16 +305,28 @@ fun parseBackup(text: String): BackupData {
     }
     if (tg.map { it.name.lowercase() }.toSet().size != tg.size) throw InputError("Backup has repeated tag names.")
 
+    val classIds = classes.map { it.id }.toSet()
+    val flowIds = flows.map { it.id }.toSet()
+    if (classIds.size != classes.size || classes.map { it.name.lowercase() }.toSet().size != classes.size) throw InputError("Backup has repeated classes.")
+    if (flowIds.size != flows.size || flows.map { it.name.lowercase() }.toSet().size != flows.size) throw InputError("Backup has repeated flows.")
+    if (asanas.map { it.id }.toSet().size != asanas.size || asanas.map { it.name.lowercase() }.toSet().size != asanas.size) throw InputError("Backup has repeated asanas.")
+    if (goals.map { it.id }.toSet().size != goals.size) throw InputError("Backup has repeated goals.")
+    for (i in flowItems) if (i.flowId !in flowIds) throw InputError("Backup flows do not match.")
+    for (r in practice) if (r.weId !in weIds || (r.classId != null && r.classId !in classIds)) throw InputError("Backup practice rows do not match.")
+    if (practice.map { it.weId }.toSet().size != practice.size) throw InputError("Backup has repeated practice rows.")
+    if (weAsanas.map { it.id }.toSet().size != weAsanas.size) throw InputError("Backup has repeated session asanas.")
+    for (r in weAsanas) if (r.weId !in weIds) throw InputError("Backup session asanas do not match.")
+
     val settings = LinkedHashMap<String, String>()
     val s = o["settings"]
     if (s is Map<*, *>) {
         for (k in SETTING_KEYS) {
-            if (k == "onboarded") continue
+            if (k == "onboarded" || k == "seenUpdate") continue
             val v = s[k]
             if (validSettingValue(k, v)) settings[k] = v as String
         }
     }
-    return BackupData(loc, types, exercises, exLocs, wk, we, st, tg, tl, ebp, ext, exl, settings)
+    return BackupData(loc, types, exercises, exLocs, wk, we, st, tg, tl, ebp, ext, exl, settings, bands, goals, classes, asanas, hidden, flows, flowItems, practice, weAsanas)
 }
 
 // A saved list of what to write down: known names only, each once, in the usual order. Anything else is rejected.
@@ -287,6 +345,7 @@ fun cleanIcon(v: Any?): String {
     return t
 }
 fun cleanPlaceIcon(v: Any?): String = if (v == "" || v == null) "" else cleanOneOf(v, "Place picture", PLACE_ICONS)
+fun cleanBandColor(v: Any?): String = if (v == "" || v == null) "" else cleanOneOf(v, "Band color", BAND_COLORS)
 fun cleanPlaceColor(v: Any?): String = if (v == "" || v == null) "" else cleanOneOf(v, "Place color", PLACE_COLORS)
 
 // The order tags must be inserted in so every parent exists before its children.

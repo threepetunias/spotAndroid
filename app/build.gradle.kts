@@ -18,7 +18,19 @@ android {
     // The upload key lives only in CI secrets. Nothing secret is stored in this file.
     // CI passes SPOT_UPLOAD_KEYSTORE (path), SPOT_UPLOAD_STORE_PASSWORD, SPOT_UPLOAD_KEY_ALIAS, SPOT_UPLOAD_KEY_PASSWORD.
     val keystorePath = System.getenv("SPOT_UPLOAD_KEYSTORE")
+    // Test builds ("Build Spot APK") are signed with one fixed test key, so a new test build installs over the old one.
+    // This key is only for testing and is not the upload key. CI passes SPOT_TEST_KEYSTORE_FILE (path) and SPOT_TEST_KEY_PASSWORD.
+    // Without them the debug build still works, but with a one-off key that cannot be installed over an older build.
+    val testKeystorePath = System.getenv("SPOT_TEST_KEYSTORE_FILE")
     signingConfigs {
+        if (!testKeystorePath.isNullOrBlank()) {
+            create("spotTest") {
+                storeFile = file(testKeystorePath)
+                storePassword = System.getenv("SPOT_TEST_KEY_PASSWORD")
+                keyAlias = "spottest"
+                keyPassword = System.getenv("SPOT_TEST_KEY_PASSWORD")
+            }
+        }
         if (!keystorePath.isNullOrBlank()) {
             create("release") {
                 storeFile = file(keystorePath)
@@ -30,6 +42,9 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            if (!testKeystorePath.isNullOrBlank()) signingConfig = signingConfigs.getByName("spotTest")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

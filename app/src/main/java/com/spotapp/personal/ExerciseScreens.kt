@@ -208,6 +208,7 @@ fun ExerciseEditScreen(id: Long?) {
     var tracks by remember(id) { mutableStateOf(listOf("weight", "reps")) }
     var startMode by remember(id) { mutableStateOf("") }
     var otherLabel by remember(id) { mutableStateOf("") }
+    var sides by remember(id) { mutableStateOf(false) }
     // The picture is guessed from the name until the person picks one herself.
     var pictureChosen by remember(id) { mutableStateOf(!isNew) }
     var guessed by remember(id) { mutableStateOf(false) }
@@ -226,7 +227,7 @@ fun ExerciseEditScreen(id: Long?) {
             if (e != null) {
                 name = e.name; icon = e.icon; equipment = e.equipment; movement = e.movement; cues = e.cues; archived = e.archived
                 bodyParts = e.bodyParts; tagIds = e.exTagIds; link = e.link; placeIds = e.machines.map { it.locationId }
-                tracks = e.tracks; startMode = e.startMode; otherLabel = e.otherLabel; pictureChosen = true
+                tracks = e.tracks; startMode = e.startMode; otherLabel = e.otherLabel; sides = e.sides; pictureChosen = true
             }
             loaded = true
         }
@@ -236,7 +237,7 @@ fun ExerciseEditScreen(id: Long?) {
     fun save() {
         val input = Store.ExerciseInput(
             id, name, icon, equipment, if (showMove) movement else "", placeIds.map { it to "" }, cues.filter { it.trim().isNotEmpty() }, link, bodyParts, tagIds,
-            tracks, startMode, if ("other" in tracks) otherLabel else "",
+            tracks, startMode, if ("other" in tracks) otherLabel else "", hasSides(equipment) && sides,
         )
         app.write({ saveExercise(input) }) { app.back() }
     }
@@ -281,6 +282,11 @@ fun ExerciseEditScreen(id: Long?) {
             Box(Modifier.size(6.dp))
             PickRow("Equipment", if (equipment.isEmpty()) "" else EQUIPMENT_LABELS[equipment] ?: "", "Not set", { box = "equipment" })
             if (trackChoice) PickRow("What to log", tracksText, "Not set", { box = "tracks" })
+            if (hasSides(equipment)) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Caption("Left and right")
+                Segmented(listOf("off" to "Off", "on" to "On"), if (sides) "on" else "off") { sides = it == "on" }
+                Text("When on, each set can be tagged Left or Right, and Add L and R adds one of each.", color = c.muted, fontSize = 14.sp)
+            }
             PickRow("Starting sets", START_MODE_LABELS[startMode] ?: "", "Follow Settings", { box = "start" })
             PickRow("Body parts", bodyParts.joinToString(", ") { BODY_PART_LABELS[it] ?: it }, "Not set", { box = "body" })
             if (showMove) PickRow("Push or pull", if (movement.isEmpty()) "" else MOVEMENT_LABELS[movement] ?: "", "Not set", { box = "movement" })

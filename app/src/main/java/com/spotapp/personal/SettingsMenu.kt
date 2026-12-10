@@ -44,7 +44,8 @@ val SETTINGS_TOPICS: List<SettingsTopic> = listOf(
     SettingsTopic("places", "Places", "pin", Color(0xFF4F8A7B), emptyList(), pg("locations")),
     SettingsTopic("exercises", "Exercises", "body", Color(0xFF7C6BA6), listOf(
         SettingsTile("Exercises", "machine", Route.Exercises), SettingsTile("Body parts", "body", pg("body-parts")),
-        SettingsTile("Exercise tags", "tag", pg("exercise-tags")), SettingsTile("Push and pull", "race", pg("push-pull")),
+        SettingsTile("Exercise tags", "tag", pg("exercise-tags")), SettingsTile("Resistance bands", "dumbbell", pg("bands")),
+        SettingsTile("Asanas, flows and classes", "body", pg("asanas")), SettingsTile("Push and pull", "race", pg("push-pull")),
         SettingsTile("Tags", "notes", Route.Tags))),
     SettingsTopic("home", "Home and PRs", "grid", Color(0xFFC2571A), listOf(
         SettingsTile("Home cards", "grid", pg("home-widgets")), SettingsTile("PR Records Style", "trophy", pg("records-style")),
@@ -52,7 +53,7 @@ val SETTINGS_TOPICS: List<SettingsTopic> = listOf(
     SettingsTopic("backup", "Back up", "save", Color(0xFF4A7FA6), emptyList(), pg("backup")),
     SettingsTopic("help", "Help", "help", Color(0xFF8A2D20), emptyList(), Route.Help()),
     SettingsTopic("about", "About", "cog", Color(0xFF4E3326), listOf(
-        SettingsTile("Privacy and contact", "help", pg("about")), SettingsTile("Tend", "link", pg("tend")))),
+        SettingsTile("What's new", "star", pg("whats-new")), SettingsTile("Privacy and contact", "help", pg("about")), SettingsTile("Tend", "link", pg("tend")))),
 )
 
 // One search list for Settings. Add every new setting here with its everyday words.
@@ -85,6 +86,10 @@ val SETTINGS_INDEX: List<SettingsEntry> = listOf(
     SettingsEntry("PR Records Style", "prs records personal best night sky stars mountain range skyline ghost race plain list time period color", pg("records-style"), "PR Records Style"),
     SettingsEntry("Body parts", "arms shoulders back chest core legs glutes feet lungs heart mobility power colors color pictures muscle", pg("body-parts"), "Body parts"),
     SettingsEntry("Exercise tags", "labels my own tags warm-up rehab exercises filter", pg("exercise-tags"), "Exercise tags"),
+    SettingsEntry("Resistance bands", "bands loop tube color weight strength set up my bands name exercise", pg("bands"), "Resistance bands"),
+    SettingsEntry("Asanas, flows and classes", "yoga pilates stretching poses asana flow sequence sun flow class studio sub-exercises hide built-in", pg("asanas"), "Asanas, flows and classes"),
+    SettingsEntry("What's new", "updates update number history changes new features version notes", pg("whats-new"), "What's new"),
+    SettingsEntry("Left and right", "left right L R side sets one side each side unilateral exercise on off", Route.Exercises, "Exercises"),
     SettingsEntry("Place pictures and colors", "places gym home park pool track climbing yoga trail court icon color", pg("locations"), "Places"),
     SettingsEntry("Exercise link", "web address url video website open link exercise", Route.Exercises, "Exercises"),
     SettingsEntry("Places", "locations gym home outdoors where studio park", pg("locations"), "Places"),
@@ -183,6 +188,9 @@ fun SettingsPage(name: String, arg: Long?) {
         "locations" -> LocationsPage()
         "body-parts" -> BodyPartsPage()
         "exercise-tags" -> ExerciseTagsPage()
+        "bands" -> BandsPage()
+        "asanas" -> AsanasPage()
+        "whats-new" -> WhatsNewPage()
         "push-pull" -> PushPullPage()
         "home-widgets" -> HomeCardsPage()
         "widget" -> WidgetPage(arg)
